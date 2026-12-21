@@ -38,6 +38,8 @@ Sample, don't read everything:
 
 <one or two lines: what this is, for whom>
 
+Verify definitions, callers and tests in the current source. It takes precedence over this map.
+
 Commands and conventions: see `AGENTS.md`.
 
 ## Entry points

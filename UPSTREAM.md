@@ -21,6 +21,8 @@ For every row with a SHA it prints how far upstream has moved and the files chan
 gh api repos/<owner>/<repo>/compare/<sha>...HEAD --jq '.files[] | select(.filename | startswith("<path>")) | .patch'
 ```
 
+At GitHub's 300-file limit, the script keeps reported matches and checks the remaining paths by blob or tree ID. A mode-only change to an individual file outside that list can escape detection. For `compare capped at <tip>`, run `git diff <sha> <tip> -- <path>` in an upstream clone containing both revisions to see the full diff.
+
 Then, by kind:
 
 - **vendored**: copy the row's Path files (minus its exclusions) over the skill folder verbatim and commit that alone (`<skill>: sync upstream <short-sha>`). Re-apply braid's surgical edits in a second commit, so the next diff stays mergeable ([ADR 0003](braid/adr/0003-vendor-verbatim-with-pins.md)). Keep its `LICENSE` current.

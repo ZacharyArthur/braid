@@ -1309,6 +1309,28 @@ const PONYTAIL_ALWAYS_ON = 1678;
 if (tokens > PONYTAIL_ALWAYS_ON + 300)
   fail(`always-on ~${tokens} tokens > ponytail's ~${PONYTAIL_ALWAYS_ON} + 300 (re-measure it if ponytail moved)`);
 
+// Stub gh in a child so the drift check stays offline and cannot affect later checks.
+for (const count of [299, 300]) {
+  const out = execFileSync(process.execPath, [
+    '-e',
+    `
+    const files = Array(${count}).fill({ name: 'other' });
+    files[0] = { name: 'SKILL.md', status: 'modified', add: 0, del: 0 };
+    require('node:child_process').execFileSync = (_, args) => {
+      if (args[1] !== 'graphql') return JSON.stringify({ ahead: 1, tip: 'abcdef123456', files });
+      const oid = args.includes('new=abcdef123456:agents/openai.yaml') ? 'changed' : 'same';
+      return JSON.stringify({ data: { repository: { before: { oid: 'same' }, after: { oid } } } });
+    };
+    const script = process.argv[1];
+    process.argv.length = 2;
+    process.argv.push('humanizer');
+    require(script);`,
+    path.join(root, 'scripts', 'upstream.cjs'),
+  ]).toString();
+  const expected = count === 299 ? 'modified SKILL.md' : 'changed: SKILL.md, agents/openai.yaml';
+  if (!out.includes(expected)) fail(`upstream: lost a tracked change at ${count} files: ${out}`);
+}
+
 // UPSTREAM.md: one row per skill; vendored ones carry their LICENSE, based and derived ones' upstream
 // notice (copyright line and permission text, not just a link) is in THIRD-PARTY-NOTICES.
 const notices = exists('THIRD-PARTY-NOTICES') ? read('THIRD-PARTY-NOTICES').split(/^---$/m) : [];

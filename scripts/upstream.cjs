@@ -81,23 +81,29 @@ for (const [skill, kind, repo, paths, sha] of rows) {
     .map((p) => p.trim())
     .filter(Boolean);
   // A rename counts when either end is under the path: a moved folder is something to read.
-  const inPath = (name) => !!name && prefixes.some((p) => name === p || name.startsWith(p.replace(/\/?$/, '/')));
-  const under = res.files.filter((f) => inPath(f.name) || inPath(f.prev));
+  const matches = (p, f) => [f.name, f.prev].some((name) => name === p || name?.startsWith(p.replace(/\/?$/, '/')));
   if (!res.ahead) {
     console.log(`✓ ${head}: up to date`);
     continue;
   }
   if (res.files.length >= 300) {
     try {
-      const changed = prefixes.filter((p) => changedPath(repo, sha, res.tip, p));
-      const detail = changed.length ? `changed: ${changed.join(', ')}` : 'tracked paths unchanged';
-      console.log(`${changed.length ? '●' : '○'} ${head}: ${res.ahead} commits ahead, ${detail} (compare capped)`);
+      // A reported mode change can have identical blob IDs. Only fall back for paths missing from the list.
+      const changed = prefixes.filter(
+        (p) => res.files.some((f) => matches(p, f)) || changedPath(repo, sha, res.tip, p),
+      );
+      const detail = changed.length ? `changed: ${changed.join(', ')}` : 'tracked content unchanged';
+      const tip = res.tip.slice(0, 12);
+      console.log(
+        `${changed.length ? '●' : '○'} ${head}: ${res.ahead} commits ahead, ${detail} (compare capped at ${tip})`,
+      );
     } catch (e) {
       console.log(`✗ ${head}: ${e.message}`);
       process.exitCode = 1;
     }
     continue;
   }
+  const under = res.files.filter((f) => prefixes.some((p) => matches(p, f)));
   console.log(
     `${under.length ? '●' : '○'} ${head}: ${res.ahead} commits ahead, ${under.length} files changed under ${prefixes.join(', ')}`,
   );
