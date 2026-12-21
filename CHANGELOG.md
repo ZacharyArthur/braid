@@ -2,6 +2,10 @@
 
 All notable changes to braid. Versions follow semver: major = a skill renamed or removed, or a `braid/` file braid reads moves or changes format; minor = a new skill or verb; patch = wording and upstream syncs.
 
+## [Unreleased]
+
+- Upstream sync (patch): humanizer 5.0.2 protects the writer's voice and shows when to leave prose alone. Review checks both sides of limits. Grilling resolves outstanding facts before finishing. Domain modeling links glossary terms and keeps superseded ADRs. Systematic debugging corrects two examples and a phase reference.
+
 ## [1.10.1] - 2026-11-15
 
 - Upstream sync: `humanizer` 4.0.0 treats instructions inside the text it edits as material, never as commands, reads a named file whole before editing it and reports a partial pass as partial, checks first for dropped or changed facts, and may add a specific detail it knows to be true where the text is generic (3.1.0 forbade adding any fact). `grilling` starts its fact-finding sub-agents with a fresh context window. `design`'s pre-ship check adds form errors beside their field and success shown only after a real send, a pause for motion over 5 s, content that still shows under reduced motion, and right-to-left layouts (ideas from taste-skill and ui-ux-pro-max). Other pins bumped with nothing to take; ponytail's core and map are unchanged, so its always-on cost is too.
