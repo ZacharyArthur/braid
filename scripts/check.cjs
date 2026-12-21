@@ -240,6 +240,25 @@ let alwaysOn = 0;
       if (!cond) fail(`hook: ${msg}`);
     };
 
+    // Split a session id inside é. Decoding chunks separately turns it into two replacement characters.
+    execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `
+        const { Readable } = require('node:stream');
+        const input = Buffer.from(JSON.stringify({ session_id: 'café', prompt: '/braid:braid lite' }));
+        const cut = input.indexOf('é') + 1;
+        const stdin = Readable.from([input.subarray(0, cut), input.subarray(cut)], { objectMode: false });
+        Object.defineProperty(process, 'stdin', { value: stdin });
+        require(process.argv[1]);`,
+        path.join(plugin, 'hooks', 'braid.cjs'),
+        'prompt',
+      ],
+      { env: { ...process.env, CLAUDE_PLUGIN_DATA: path.join(tmp, 'data') } },
+    );
+    expect(hook('session', { session_id: 'café' }).includes('level: lite'), 'split UTF-8 lost session state');
+
     const start = hook('session', { source: 'startup' });
     expect(start.includes('BRAID ACTIVE — level: full'), 'default level is not full');
     expect(start.includes('**full**') && !start.includes('**lite**'), 'level table not filtered');
