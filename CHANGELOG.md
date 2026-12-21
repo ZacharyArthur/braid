@@ -4,6 +4,7 @@ All notable changes to braid. Versions follow semver: major = a skill renamed or
 
 ## [Unreleased]
 
+- `security-audit` clarifies change-only reviews, checks scope and cost before expensive work, distinguishes invalid and incomplete results from a pass, and groups unresolved checks by owner.
 - Upstream sync (patch): humanizer 5.0.2 protects the writer's voice and shows when to leave prose alone. Review checks both sides of limits. Grilling resolves outstanding facts before finishing. Domain modeling links glossary terms and keeps superseded ADRs. Systematic debugging corrects two examples and a phase reference.
 
 ## [1.10.1] - 2026-11-15

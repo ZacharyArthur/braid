@@ -60,7 +60,7 @@ a per-prompt reminder, "stop braid" turns it off for the session.
 | `debt` | Listing every `shortcut(<strand>):` corner cut, flagging ones with no upgrade trigger | `[marker word]` |
 | `xreview` | A review by another model: writes the prompt in a review folder, reviewers write result files there, `--run` starts the named reviewers' programs headless (or a subagent) and goes on when they finish, `--auto` without asking for another round; `next` fixes or declines the findings and readies the next round; external claims checked against the pinned version's docs, `--offline` for no network | `[--open] [--offline] [--run [<reviewers>]] [--auto] [diff\|<path>\|all]` or `next [<folder>] [--run [<reviewers>]] [--auto]` |
 | `systematic-debugging` | A bug or failing test: root cause before any fix | - |
-| `security-audit` | A security review or full audit with verified findings | - |
+| `security-audit` | Review a diff in chat or request a full audit with reports | - |
 | `design` | Building or reviewing UI: native elements, few tokens, no generic AI look | `[what to build or review]` |
 | `humanizer` | Making AI-written prose sound like you | - |
 | `adhd` | Action-first answers; stays on until "stop adhd mode" | - |

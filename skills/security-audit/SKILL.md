@@ -17,6 +17,22 @@ This skill is guidance by default. Loading it does not authorize the complete au
 
 If the request could mean either mode, ask one focused question before creating files or starting the complete workflow.
 
+### Braid review boundaries
+
+**Change only.** A request to review a patch, PR or working tree diff uses guidance mode unless the user explicitly requests the full workflow or report files. Identify the patch or base and head, including which local edits count. Ask if the comparison is ambiguous. Read surrounding source only for context. Report issues introduced or worsened by the change, separate pre-existing issues, and state exclusions. If the baseline is missing, flag uncertain attribution. Stay read-only and answer in chat. A full audit of a diff retains all six phases and reports partial repository coverage.
+
+**Before costly work.** State the scope, estimated agent calls, budget, expected writes and any missing isolation or independent review capabilities. Give a range if the cost depends on results. Obtain approval for costs or scope beyond what the user authorized before starting. Respect the requested model and effort. If unavailable, disclose the gap and ask before substituting. Keep review material local. Any otherwise permitted external transfer requires separate approval naming the destination and data. Approval never relaxes the execution rules below.
+
+**Outcome.** Lead the reply with the first applicable status below and the scope. These are presentation labels only. Preserve the existing run states, record verdicts and file formats.
+
+- **Invalid output** — required output failed validation. Identify the failed check and withhold conclusions based on that output.
+- **Incomplete** — required coverage, evidence or independent verification is missing. Name the gap and any verified findings separately.
+- **Findings** — the review finished with confirmed issues.
+- **Needs validation** — only unresolved leads remain.
+- **Pass within scope** — all required checks completed with no confirmed issues or unresolved leads. Never extend a diff result to the whole repository.
+
+Regardless of status, group unresolved leads by the owner and check needed to resolve them, including in the full report's validation section. State a shared check once, link every affected lead to it and retain each blocker and source reference. Use “owner unknown” when necessary. Keep unverified items separate from confirmed findings.
+
 ## Platform terminology
 
 This skill is agent-neutral:

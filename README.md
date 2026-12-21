@@ -79,7 +79,7 @@ Where Vibe falls short of the others:
 | `xreview` | A review prompt for a different model; adversarial or `--open`; external claims checked against the pinned version's docs, or `--offline` for no network. Reviewers write result files in `braid/reviews/<date>-<scope>/`, and `next` fixes or declines their findings and readies the next round. `--run codex,pi` starts those reviewers' own programs headless, without approval prompts, and goes on round after round |
 | `design` | Native-first UI without the generic AI look |
 | `systematic-debugging` | Root cause before any fix |
-| `security-audit` | Multi-phase security audit with verified findings |
+| `security-audit` | Read-only review of a change in chat, or a full audit with verified findings and reports |
 | `humanizer` | Make AI-written prose read like you |
 | `adhd` | Action-first answers; stays on until "stop adhd mode" |
 | `skill` | Write a new skill that stays small and triggers right; evals against a baseline and trigger tuning in any harness but Vibe (no route there yet), or Anthropic's `skill-creator` when you prefer it |

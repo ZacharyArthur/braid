@@ -1,4 +1,4 @@
-<!-- braid:map sha=9ba3e9d date=2026-12-20 -->
+<!-- braid:map sha=42fe98b date=2026-12-20 -->
 # Repo map
 
 braid: a clean-code harness plugin (an always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi and Vibe,
@@ -29,7 +29,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 | `skills/{review,audit,debt}/` | ponytail-based review skills | `SKILL.md` |
 | `skills/{map,wayfind,handoff,xreview,design,skill,help}/` | braid's own clean-room skills | `SKILL.md`; `skill/evals.md` (evals and trigger tuning); `xreview/next.md` (the next round), `xreview/run.md` and `xreview/run.cjs` (`--run`: who reviews, and the runner that starts the programs), `xreview/sources.md` (the prompt's Sources section), `xreview/exposure.md` (author and secrets check) |
 | `skills/retro/` | clean-room: recurring tool failures from every harness's transcripts → AGENTS.md rules, then a router to vendor tools | `SKILL.md`, `retro.cjs` (the extractor) |
-| `skills/{grilling,grill-me,grill-with-docs,domain-modeling,adhd,humanizer,security-audit,systematic-debugging}/` | vendored verbatim, pinned in `UPSTREAM.md` | `LICENSE`, `SKILL.md` |
+| `skills/{grilling,grill-me,grill-with-docs,domain-modeling,adhd,humanizer,security-audit,systematic-debugging}/` | vendored with surgical edits, pinned in `UPSTREAM.md` | `LICENSE`, `SKILL.md` (see Braid review boundaries in `security-audit` for diff scope, consent and outcomes) |
 | `skills/*/agents/openai.yaml` | Codex policy; marks user-only skills | per skill |
 | `.claude-plugin/`, `.codex-plugin/`, `.zcode-plugin/`, root | one manifest per harness (the root one is Vibe's, with no description), one shared version | `plugin.json` |
 | `ai.mistral.vibe/` | Vibe's hooks, enabled by the root manifest's `ai.mistral.vibe` extension | `hooks.toml` |
