@@ -240,6 +240,25 @@ let alwaysOn = 0;
       if (!cond) fail(`hook: ${msg}`);
     };
 
+    // Split a session id inside é. Decoding chunks separately turns it into two replacement characters.
+    execFileSync(
+      process.execPath,
+      [
+        '-e',
+        `
+        const { Readable } = require('node:stream');
+        const input = Buffer.from(JSON.stringify({ session_id: 'café', prompt: '/braid:braid lite' }));
+        const cut = input.indexOf('é') + 1;
+        const stdin = Readable.from([input.subarray(0, cut), input.subarray(cut)], { objectMode: false });
+        Object.defineProperty(process, 'stdin', { value: stdin });
+        require(process.argv[1]);`,
+        path.join(plugin, 'hooks', 'braid.cjs'),
+        'prompt',
+      ],
+      { env: { ...process.env, CLAUDE_PLUGIN_DATA: path.join(tmp, 'data') } },
+    );
+    expect(hook('session', { session_id: 'café' }).includes('level: lite'), 'split UTF-8 lost session state');
+
     const start = hook('session', { source: 'startup' });
     expect(start.includes('BRAID ACTIVE — level: full'), 'default level is not full');
     expect(start.includes('**full**') && !start.includes('**lite**'), 'level table not filtered');
@@ -1289,6 +1308,28 @@ if (tokens > 2500) fail(`always-on budget ~${tokens} tokens > 2500`);
 const PONYTAIL_ALWAYS_ON = 1678;
 if (tokens > PONYTAIL_ALWAYS_ON + 300)
   fail(`always-on ~${tokens} tokens > ponytail's ~${PONYTAIL_ALWAYS_ON} + 300 (re-measure it if ponytail moved)`);
+
+// Stub gh in a child so the drift check stays offline and cannot affect later checks.
+for (const count of [299, 300]) {
+  const out = execFileSync(process.execPath, [
+    '-e',
+    `
+    const files = Array(${count}).fill({ name: 'other' });
+    files[0] = { name: 'SKILL.md', status: 'modified', add: 0, del: 0 };
+    require('node:child_process').execFileSync = (_, args) => {
+      if (args[1] !== 'graphql') return JSON.stringify({ ahead: 1, tip: 'abcdef123456', files });
+      const oid = args.includes('new=abcdef123456:agents/openai.yaml') ? 'changed' : 'same';
+      return JSON.stringify({ data: { repository: { before: { oid: 'same' }, after: { oid } } } });
+    };
+    const script = process.argv[1];
+    process.argv.length = 2;
+    process.argv.push('humanizer');
+    require(script);`,
+    path.join(root, 'scripts', 'upstream.cjs'),
+  ]).toString();
+  const expected = count === 299 ? 'modified SKILL.md' : 'changed: SKILL.md, agents/openai.yaml';
+  if (!out.includes(expected)) fail(`upstream: lost a tracked change at ${count} files: ${out}`);
+}
 
 // UPSTREAM.md: one row per skill; vendored ones carry their LICENSE, based and derived ones' upstream
 // notice (copyright line and permission text, not just a link) is in THIRD-PARTY-NOTICES.

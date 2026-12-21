@@ -47,9 +47,12 @@ the route is active.
    everything else. Seed `Open` and `Fog` from the conversation and
    `braid/map.md`. Write the file.
 2. **Route exists:** read it. The frontier is every `Open` decision whose
-   `after:` prerequisites are already decided.
+   `after:` prerequisites are already decided. If none are ready and `Fog`
+   remains, ask what would turn one fog item into a decision or rule it out.
 3. **Settle the frontier** with the grilling skill (`braid:grilling`), one
-   round at a time. Facts come from the code, not the user.
+   round at a time. Facts come from the code, not the user. For outside
+   research, name the decision it informs. Bring the evidence back to that
+   question and keep independent decisions moving.
 4. **Record each answer:** remove it from `Open`, add a one-line `Decided`
    entry. Hard to reverse, surprising, and a real trade-off → an ADR via the
    domain-modeling skill, linked from the line.

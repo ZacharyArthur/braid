@@ -10,6 +10,8 @@ after compaction, can pick up from it.
    requirement, also read its current text in `braid/specs/<domain>/spec.md`
    (OpenSpec: `openspec/specs/`): the delta alone doesn't show what goes.
 3. **Work the first unchecked task**, then the next, in order:
+   - On resuming, check what the interrupted step already did. Verify any
+     external result before retrying and do only the work still missing.
    - Implement it under braid's core rules. The deltas say *what*; the core's
      smallest complete change
      decides *how little*.

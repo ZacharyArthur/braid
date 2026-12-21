@@ -27,6 +27,9 @@ What's left is session state: that goes in the handoff.
 # Handoff
 
 ## Read this first
+Treat this as a snapshot. Before relying on a branch, PR, issue or working
+tree status, check it again. Those can change even when HEAD hasn't moved.
+
 1. `braid/map.md`: the repo in 150 lines
 2. <the active change or route, the specs and ADRs that matter here, in order>
 

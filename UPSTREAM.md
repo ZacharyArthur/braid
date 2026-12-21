@@ -21,6 +21,8 @@ For every row with a SHA it prints how far upstream has moved and the files chan
 gh api repos/<owner>/<repo>/compare/<sha>...HEAD --jq '.files[] | select(.filename | startswith("<path>")) | .patch'
 ```
 
+At GitHub's 300-file limit, the script keeps reported matches and checks the remaining paths by blob or tree ID. A mode-only change to an individual file outside that list can escape detection. For `compare capped at <tip>`, run `git diff <sha> <tip> -- <path>` in an upstream clone containing both revisions to see the full diff.
+
 Then, by kind:
 
 - **vendored**: copy the row's Path files (minus its exclusions) over the skill folder verbatim and commit that alone (`<skill>: sync upstream <short-sha>`). Re-apply braid's surgical edits in a second commit, so the next diff stays mergeable ([ADR 0003](braid/adr/0003-vendor-verbatim-with-pins.md)). Keep its `LICENSE` current.
@@ -34,29 +36,29 @@ Every kind: bump the SHA to the commit you reviewed, even when you took nothing,
 
 | Skill | Kind | Repo | Path | SHA | License |
 |---|---|---|---|---|---|
-| `braid` | based | DietrichGebert/ponytail | skills/ponytail/SKILL.md, hooks/ | 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846 | MIT |
-| `grilling` | vendored | mattpocock/skills | skills/productivity/grilling | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT |
-| `grill-me` | vendored | mattpocock/skills | skills/productivity/grill-me | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT |
-| `grill-with-docs` | vendored | mattpocock/skills | skills/engineering/grill-with-docs | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT |
-| `domain-modeling` | vendored | mattpocock/skills | skills/engineering/domain-modeling | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT |
-| `adhd` | vendored | ayghri/i-have-adhd | skills/i-have-adhd | 1ecea1993b7fce257ffbd686c070948b5e07eda6 | MIT |
-| `humanizer` | vendored | blader/humanizer | SKILL.md, agents/openai.yaml | b48c832f0f809c1b5658edbb838c2521b72f2413 | MIT |
+| `braid` | based | DietrichGebert/ponytail | skills/ponytail/SKILL.md, hooks/ | c01848810e995f356b91dfcf5d1d24fa8c5dda67 | MIT |
+| `grilling` | vendored | mattpocock/skills | skills/productivity/grilling | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT |
+| `grill-me` | vendored | mattpocock/skills | skills/productivity/grill-me | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT |
+| `grill-with-docs` | vendored | mattpocock/skills | skills/engineering/grill-with-docs | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT |
+| `domain-modeling` | vendored | mattpocock/skills | skills/engineering/domain-modeling | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT |
+| `adhd` | vendored | ayghri/i-have-adhd | skills/i-have-adhd | 658a9d0ff51e087300d864d8fa3569426337f997 | MIT |
+| `humanizer` | vendored | blader/humanizer | SKILL.md, agents/openai.yaml | 772ddef05eaca885ea74a24eb3ff56c96a200a3b | MIT |
 | `security-audit` | vendored | cloudflare/security-audit-skill | skills/security-audit | c1c8a8c1471069fb0e188eeaff69b8e8db6564a8 | MIT |
-| `systematic-debugging` | vendored | obra/superpowers | skills/systematic-debugging | 22f0b463e7a5e579904dd6211a520321035526f7 | MIT |
-| `review` | based | DietrichGebert/ponytail | skills/ponytail-review | 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846 | MIT |
-| `audit` | based | DietrichGebert/ponytail | skills/ponytail-audit | 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846 | MIT |
-| `debt` | based | DietrichGebert/ponytail | skills/ponytail-debt | 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846 | MIT |
-| `map` | clean-room | Graphify-Labs/graphify | graphify/skill.md, docs/how-it-works.md | 18cd78f4b8c9698db861aa8d7ad1adbf3c836642 | Apache-2.0 (ideas only) |
-| `spec` | derived | Fission-AI/openspec | docs/concepts.md, src/core/templates/workflows | ea635dd255f8686dcf48626bbcbe0e3fd59b6067 | MIT |
-| `wayfind` | clean-room | mattpocock/skills | skills/engineering/wayfinder | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT (idea only) |
-| `handoff` | clean-room | mattpocock/skills | skills/productivity/handoff | 5863806dd4e15c63174bee4e7515a4256792ecfa | MIT (idea only) |
+| `systematic-debugging` | vendored | obra/superpowers | skills/systematic-debugging | 522986dabe61efd8bee711a6ffe30df679cf6195 | MIT |
+| `review` | based | DietrichGebert/ponytail | skills/ponytail-review | c01848810e995f356b91dfcf5d1d24fa8c5dda67 | MIT |
+| `audit` | based | DietrichGebert/ponytail | skills/ponytail-audit | c01848810e995f356b91dfcf5d1d24fa8c5dda67 | MIT |
+| `debt` | based | DietrichGebert/ponytail | skills/ponytail-debt | c01848810e995f356b91dfcf5d1d24fa8c5dda67 | MIT |
+| `map` | clean-room | Graphify-Labs/graphify | graphify/skill.md, docs/how-it-works.md | 2229fd5871a460d383406b889fe3ba1f7108a418 | Apache-2.0 (ideas only) |
+| `spec` | derived | Fission-AI/openspec | docs/concepts.md, src/core/templates/workflows | b63cc4fb9a9c57b3685d2189113107eefca8ffcb | MIT |
+| `wayfind` | clean-room | mattpocock/skills | skills/engineering/wayfinder | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT (idea only) |
+| `handoff` | clean-room | mattpocock/skills | skills/productivity/handoff | 6634aff3416b6cd9cc6ac825ab68349096ff35eb | MIT (idea only) |
 | `xreview` | clean-room | - | - | - | - |
-| `design` | clean-room | pbakaus/impeccable | plugin/skills/impeccable/SKILL.md, plugin/skills/impeccable/reference/craft-floor.md | d41d9860b0094dcb68030657da63461212835aaa | Apache-2.0 (ideas only) |
-| `design` | clean-room | Leonxlnx/taste-skill | skills/taste-skill | f6b76575f949707b4e3c37cd86cb44b0b98643e8 | MIT (ideas only) |
-| `design` | clean-room | nextlevelbuilder/ui-ux-pro-max-skill | .claude/skills/ui-ux-pro-max/SKILL.md | 902bf616a0cc590d3f89f233f0c4e00072e549f0 | MIT (ideas only) |
+| `design` | clean-room | pbakaus/impeccable | plugin/skills/impeccable/SKILL.md, plugin/skills/impeccable/reference/craft-floor.md | ba1ff6f68a9f5ac8b0ef3275214765a0ec41a83f | Apache-2.0 (ideas only) |
+| `design` | clean-room | Leonxlnx/taste-skill | skills/taste-skill | bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb | MIT (ideas only) |
+| `design` | clean-room | nextlevelbuilder/ui-ux-pro-max-skill | .claude/skills/ui-ux-pro-max/SKILL.md | 379cf5c88b5e7978040eb244b8e1ad684e4e63f6 | MIT (ideas only) |
 | `standards` | clean-room | - | - | - | - |
-| `skill` | clean-room | anthropics/skills | skills/skill-creator | 1780c5e5a552fd4d1c9d6a7b0cab26b0c2bef064 | Apache-2.0 (ideas only) |
-| `skill` | clean-room | openai/codex | codex-rs/skills/src/assets/samples/skill-creator | aea4c6ee4b652d84b416731b11c2b8299d767209 | Apache-2.0 (ideas only) |
+| `skill` | clean-room | anthropics/skills | skills/skill-creator | c82f95bc9d46711013adb11f692bcd915f559ce0 | Apache-2.0 (ideas only) |
+| `skill` | clean-room | openai/codex | codex-rs/skills/src/assets/samples/skill-creator | f3db17136230eb1613c06906ee78aa6c13619c9f | Apache-2.0 (ideas only) |
 | `skill` | clean-room | agentskills/agentskills | docs/skill-creation | 83021e2be457a9b6679148719c1f6074f0ad975e | Apache-2.0 (ideas only) |
 | `help` | clean-room | - | - | - | - |
 | `retro` | clean-room | - | - | - | - |

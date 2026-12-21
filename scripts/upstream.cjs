@@ -31,7 +31,7 @@ function compare(repo, sha) {
           'api',
           `repos/${repo}/compare/${sha}...HEAD`,
           '--jq',
-          '{ahead: .ahead_by, files: [.files[] | {name: .filename, prev: .previous_filename, status, add: .additions, del: .deletions}]}',
+          '{ahead: .ahead_by, tip: .commits[-1].sha, files: [.files[] | {name: .filename, prev: .previous_filename, status, add: .additions, del: .deletions}]}',
         ],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
       );
@@ -41,6 +41,24 @@ function compare(repo, sha) {
     }
   }
   return cache.get(key);
+}
+
+// Compare blob or tree IDs directly when GitHub truncates the file list. A missing side means a move or deletion.
+function changedPath(repo, sha, tip, prefix) {
+  const [owner, name] = repo.split('/');
+  const file = prefix.replace(/\/$/, '');
+  const query = `query($owner:String!, $name:String!, $old:String!, $new:String!) {
+    repository(owner:$owner, name:$name) {
+      before: object(expression:$old) { oid }
+      after: object(expression:$new) { oid }
+    }
+  }`;
+  const args = ['api', 'graphql'];
+  for (const field of [`query=${query}`, `owner=${owner}`, `name=${name}`, `old=${sha}:${file}`, `new=${tip}:${file}`])
+    args.push('-f', field);
+  const { before, after } = JSON.parse(execFileSync('gh', args, { encoding: 'utf8' })).data.repository;
+  if (!before && !after) throw new Error(`missing at both revisions: ${file}`);
+  return before?.oid !== after?.oid;
 }
 
 const unpinned = only.filter((s) => !rows.some(([skill]) => skill === s));
@@ -63,16 +81,31 @@ for (const [skill, kind, repo, paths, sha] of rows) {
     .map((p) => p.trim())
     .filter(Boolean);
   // A rename counts when either end is under the path: a moved folder is something to read.
-  const inPath = (name) => !!name && prefixes.some((p) => name === p || name.startsWith(p.replace(/\/?$/, '/')));
-  const under = res.files.filter((f) => inPath(f.name) || inPath(f.prev));
+  const matches = (p, f) => [f.name, f.prev].some((name) => name === p || name?.startsWith(p.replace(/\/?$/, '/')));
   if (!res.ahead) {
     console.log(`✓ ${head}: up to date`);
     continue;
   }
+  if (res.files.length >= 300) {
+    try {
+      // A reported mode change can have identical blob IDs. Only fall back for paths missing from the list.
+      const changed = prefixes.filter(
+        (p) => res.files.some((f) => matches(p, f)) || changedPath(repo, sha, res.tip, p),
+      );
+      const detail = changed.length ? `changed: ${changed.join(', ')}` : 'tracked content unchanged';
+      const tip = res.tip.slice(0, 12);
+      console.log(
+        `${changed.length ? '●' : '○'} ${head}: ${res.ahead} commits ahead, ${detail} (compare capped at ${tip})`,
+      );
+    } catch (e) {
+      console.log(`✗ ${head}: ${e.message}`);
+      process.exitCode = 1;
+    }
+    continue;
+  }
+  const under = res.files.filter((f) => prefixes.some((p) => matches(p, f)));
   console.log(
     `${under.length ? '●' : '○'} ${head}: ${res.ahead} commits ahead, ${under.length} files changed under ${prefixes.join(', ')}`,
   );
   for (const f of under) console.log(`    ${f.status} ${f.prev ? `${f.prev} → ` : ''}${f.name} +${f.add} -${f.del}`);
-  // GitHub's compare lists at most 300 files.
-  if (res.files.length >= 300) console.log('    (compare capped at 300 files: check the path by hand)');
 }

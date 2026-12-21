@@ -22,6 +22,10 @@ Only include these when they add genuine value. Most ADRs won't need them.
 - **Considered Options**: only when the rejected alternatives are worth remembering
 - **Consequences**: only when non-obvious downstream effects need to be called out
 
+## When a decision changes
+
+Write a new ADR explaining the reversal. Keep the old ADR and mark it superseded with a link to its replacement.
+
 ## Numbering
 
 Scan `braid/adr/` for the highest existing number and increment by one.

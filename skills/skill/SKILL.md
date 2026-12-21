@@ -92,6 +92,8 @@ Write it like this:
   linked straight from SKILL.md, one level deep, each saying when to read it.
 - **Scripts**: deterministic work gets a script the skill runs, not code the
   model regenerates each time. Name its dependencies; handle its errors.
+  In Python, pass `encoding="utf-8"` when reading and writing text unless
+  the file format specifies another encoding.
 
 ## 4. Check
 

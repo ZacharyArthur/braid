@@ -322,6 +322,7 @@ function finish() {
   } catch {}
   process.exit(0);
 }
+process.stdin.setEncoding('utf8');
 process.stdin.on('data', (c) => {
   raw += c;
 });
