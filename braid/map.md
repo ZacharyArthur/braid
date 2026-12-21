@@ -1,4 +1,4 @@
-<!-- braid:map sha=9987b31 date=2026-11-15 -->
+<!-- braid:map sha=9ba3e9d date=2026-12-20 -->
 # Repo map
 
 braid: a clean-code harness plugin (an always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi and Vibe,
@@ -15,7 +15,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 - `mods/braid-context/hooks/register.tsx`: the mod's `register`, which Claude Code itself loads through the mod's `hooks/hooks.json` (`modules`).
 - `scripts/check.cjs`: the repo check that CI runs (`.github/workflows/check.yml`).
 - `bench/ab.cjs`: the A/B benchmark (braid vs ponytail vs none).
-- `scripts/upstream.cjs`: read-only upstream drift report for the SHAs in `UPSTREAM.md`.
+- `scripts/upstream.cjs`: read-only drift report for `UPSTREAM.md`. At GitHub's 300-file cap it compares the tracked files' blob IDs and directories' tree IDs.
 
 ## Modules
 
@@ -24,7 +24,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 | `hooks/` | the only runtime: injects the core, project state and generated map, and tracks the level per session | `braid.cjs`, `map.cjs`, `hooks.json` |
 | `extensions/` | Pi's adapter: runs `hooks/braid.cjs` and puts its output in Pi's system prompt | `braid.js` |
 | `skills/braid/` | the always-on rules and the level switch | `core.md` (injected text), `SKILL.md` |
-| `skills/spec/` | propose → apply → archive over `braid/changes/` | `propose.md`, `apply.md`, `archive.md`, `discover.md` |
+| `skills/spec/` | propose → apply → archive over `braid/changes/`, including resuming interrupted tasks | `propose.md`, `apply.md`, `archive.md`, `discover.md` |
 | `skills/standards/` | writes a project's AGENTS.md and optional delegation | `template.md`, `stacks.md`, `delegation.md` |
 | `skills/{review,audit,debt}/` | ponytail-based review skills | `SKILL.md` |
 | `skills/{map,wayfind,handoff,xreview,design,skill,help}/` | braid's own clean-room skills | `SKILL.md`; `skill/evals.md` (evals and trigger tuning); `xreview/next.md` (the next round), `xreview/run.md` and `xreview/run.cjs` (`--run`: who reviews, and the runner that starts the programs), `xreview/sources.md` (the prompt's Sources section), `xreview/exposure.md` (author and secrets check) |

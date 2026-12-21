@@ -62,13 +62,13 @@ used sparingly and for meaning; real copy; layout that follows the content.
 
 ## Pre-ship check
 
-Run it on what you built, once: every width in one pass, fix everything it
-finds in one batch, confirm once more, stop. Report each item as passed or the
-fix needed.
+When a browser is available, render each width below and exercise the controls.
+Fix issues together, then confirm the fixes. Report what passed, what needs
+work and what you couldn't verify in a rendered interface.
 
 - Contrast: 4.5:1 body text, 3:1 large text and UI controls
-- Keyboard: everything reachable, visible focus, logical order, Escape closes overlays
-- Labels: every input labelled; icon-only buttons have an accessible name
+- Keyboard: tab through in order, check focus stays visible past sticky bars and Escape closes overlays
+- Labels: check the accessible name of each input and icon-only button in the accessibility tree
 - Responsive at 360, 768, 1280 px: no horizontal scroll, touch targets ≥ 44 px
 - States: empty, loading, error, and very long text all designed
 - Copy: buttons say what they do; errors say what went wrong and how to recover

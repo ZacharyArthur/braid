@@ -9,6 +9,10 @@ license: MIT
 re-exploring the repo. Facts verified in code only, no aspirations. **≤150
 lines.**
 
+For a specific definition, caller or test, search the current source directly.
+Use the map to narrow the search and cite the matching file and line. If they
+disagree, trust the source.
+
 ## Build or patch?
 
 - No `braid/map.md`, or `rebuild` asked → **build**.
