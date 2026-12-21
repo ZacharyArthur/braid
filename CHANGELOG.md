@@ -2,13 +2,13 @@
 
 All notable changes to braid. Versions follow semver: major = a skill renamed or removed, or a `braid/` file braid reads moves or changes format; minor = a new skill or verb; patch = wording and upstream syncs.
 
-## [Unreleased]
+## [1.10.2] - 2026-12-20
 
 - `security-audit` clarifies change-only reviews, checks scope and cost before expensive work, distinguishes invalid and incomplete results from a pass, and groups unresolved checks by owner.
-- Upstream sync (patch): humanizer 5.0.2 protects the writer's voice and shows when to leave prose alone. Review checks both sides of limits. Grilling resolves outstanding facts before finishing. Domain modeling links glossary terms. Systematic debugging corrects two examples and a phase reference.
-- Braid keeps superseded ADRs and links their replacements.
-- Handoff rechecks mutable state, spec apply checks interrupted work before retrying, map verifies precise claims against source, and wayfind turns remaining uncertainty into questions. Design distinguishes rendered checks from unverified ones. Skill specifies UTF-8 for Python text files.
-- The hook preserves multibyte characters split across input chunks. The upstream checker keeps known matches and checks remaining paths when GitHub caps the file list.
+- `humanizer` 5.0.2 protects the writer's voice and shows when to leave prose alone. `review` checks both sides of limits. `grilling` resolves outstanding facts before finishing. `domain-modeling` links glossary terms and keeps superseded ADRs with links to their replacements. `systematic-debugging` corrects two examples and a phase reference.
+- `handoff` reminds the next session to recheck mutable state. `spec apply` checks interrupted work before retrying. `map` directs readers to verify precise claims against source. `wayfind` turns remaining uncertainty into questions.
+- `design` distinguishes rendered checks from unverified ones. `skill` specifies UTF-8 for Python text files.
+- The hook preserves multibyte characters split across input chunks, so session IDs and paths stay intact. The upstream checker keeps known matches and checks remaining paths when GitHub caps the file list.
 
 ## [1.10.1] - 2026-11-15
 
