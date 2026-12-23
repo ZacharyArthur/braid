@@ -24,7 +24,8 @@ In a new session:
 - [ ] In a repo with code and no `braid/map.md`, ask "what does this code already define?" → it quotes the injected **Codebase map**; with `BRAID_MAP=0` set before launch, no map
 - [ ] In a scratch repo, `/braid:standards`: accept the Delegation round as recommended → no Delegation section, no `.claude/agents/` or `.codex/agents/` file; again with braid's policy, yes to Claude Code only → the section plus `.claude/agents/Explore.md`; after a restart, `/tasks` shows Haiku on the next Explore run
 - [ ] `/braid:humanizer`, `/braid:security-audit`, `/braid:help` and `/braid:skill` appear in the `/` menu; ask "make this sound less AI" without the command → humanizer does **not** auto-load
-- [ ] In a repo you've also used Codex, ZCode, Pi or Vibe in, `/braid:retro` → its header counts sessions from each harness; cancel at the diff and nothing changes; `/braid:retro insights` with no `/insights` report says to run it first
+- [ ] Updated in place from the previous release: `/hooks` lists each of braid's three hooks once, and no `hooks/hooks.json` is left in the installed copy
+- [ ] In a repo you've also used Codex, ZCode, Pi, Vibe or Qwen Code in, `/braid:retro` → its header counts sessions from each harness; cancel at the diff and nothing changes; `/braid:retro insights` with no `/insights` report says to run it first
 
 ## Codex
 
@@ -41,13 +42,15 @@ Run `codex`, open `/hooks`, review and trust braid's hooks, start a new thread.
 - [ ] `$spec propose add-something` works
 - [ ] User-only skills don't auto-trigger
 - [ ] In a scratch repo, `$standards` with braid's delegation policy, yes to Codex → `.codex/agents/explorer.toml`; on the next explorer run, `/agent` to its thread, then `/status` shows `gpt-6-luna`
+- [ ] Updated in place from the previous release: `/hooks` lists each of braid's three hooks once; if the hooks changed, note what Codex shows before they are trusted again
 - [ ] With the root `plugin.json` (Vibe's manifest) in the tree, braid installs and its hooks run as before
 
 ## ZCode
 
 Install from the plugin marketplace (GitHub source `ZacharyArthur/braid`).
 
-- [ ] Plugin loads; note any hooks.json error (if ZCode rejects the shared file, it needs its own)
+- [ ] Plugin loads; note any `hooks/shell.json` error (if ZCode rejects the file it shares with Codex, it needs its own)
+- [ ] Reinstalled over the previous release: the session and prompt hooks each run once (ZCode has no `SubagentStart`)
 - [ ] Core injected at session start
 - [ ] After `/compact`: core rules are NOT re-injected (ZCode never fires SessionStart on compact) — the level survives only as the summary's paraphrase; with `drift on` the drift line still restates it on every prompt
 - [ ] Skills listed in Settings → Skills (plugin skills have no switch there)
@@ -84,6 +87,21 @@ Run the README's clone once in Windows PowerShell and once in a POSIX shell (Git
 - [ ] `/braid:braid drift on`, then `/compact`, then a prompt → the drift line still arrives (the core itself is not re-injected)
 - [ ] The README's `pull`, with the same target, and a new commit, then a new session → the new hook runs; the old session keeps the old one
 - [ ] After a Vibe session with a failed command in a repo, `/braid:retro` there → its header counts `vibe` sessions; the standing line names `/status`
+
+## Qwen Code
+
+On Windows, from PowerShell rather than Git Bash: Qwen runs hooks differently there. Set `QWEN_HOME` to a fresh folder, set a model up in it, then `qwen extensions install <path to your checkout>:braid`. A hook that fails shows nothing; set `QWEN_DEBUG_LOG_FILE=1` and read `debug/` in that folder (in `QWEN_RUNTIME_DIR` if that is set).
+
+- [ ] Ask "what braid level are you at?" → **full**
+- [ ] `/braid:braid lite`, `/braid:braid full`, `/braid:braid lite` → each confirmed in turn; quit, `qwen --continue`, ask again → still **lite** (state in `braid/sessions/` in that folder)
+- [ ] `/braid:braid drift on` → each of the next two prompts carries a `braid: lite · ...` line
+- [ ] Ask a subagent for its braid level → **lite**
+- [ ] `/compress` in a long session, ask again → still **lite**; "stop braid", `/compress` again → no braid rules in context
+- [ ] `/clear`, and `/branch` → the new session has the core, at **full**
+- [ ] "stop braid", then bare `/braid:braid` → back at **full**
+- [ ] `/braid:help` lists every skill; ask the model which braid skills it can load → only `braid`, `grilling`, `domain-modeling` and `map`
+- [ ] After a session with a failed command in a repo, `/braid:retro` there → its header counts `qwen` sessions; the standing line names `/stats model`
+- [ ] Desktop, with braid in the real `~/.qwen`: the core and a level switch in its window; note whether its extension manager can install and update braid
 
 ## A/B against ponytail
 

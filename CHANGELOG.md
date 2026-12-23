@@ -2,6 +2,17 @@
 
 All notable changes to braid. Versions follow semver: major = a skill renamed or removed, or a `braid/` file braid reads moves or changes format; minor = a new skill or verb; patch = wording and upstream syncs.
 
+## [1.11.0] - 2026-12-21
+
+- **Action needed in Codex:** after updating, open `/hooks` and trust braid's hooks again. Their file moved, and Codex ties trust to its path; until you do, braid runs without its core and level.
+- **Claude Code 2.1.139 or later is now required**, the first version that runs hooks in exec form.
+- **Qwen Code** (CLI tested with 0.30.9; Desktop runs the same version inside, but its window is untested) is the sixth harness, with no adapter: `qwen extensions install ZacharyArthur/braid:braid`, then a new session. The core, level switch, drift line, project pointers, generated map, subagents and re-injection after compaction work as in Claude Code, on Windows from any shell, and the level is kept in `braid/` in Qwen's home folder. Two gaps: a braid command recalled from history or typed in Vim mode isn't seen, and `/branch` starts at the default level. ADR 0002 amended.
+- Hook wiring: Claude Code and Qwen Code read the hooks from `.claude-plugin/plugin.json`; Codex and ZCode from `hooks/shell.json`, formerly `hooks/hooks.json`. The hooks themselves do the same as before.
+- `retro` reads Qwen Code's sessions too, its shell failures grouping with the same failure from other harnesses; the router and standing line name Qwen's tools, and `all` can target `~/.qwen/AGENTS.md` on a yes. ADR 0015 amended.
+- `retro` skips a transcript it can't read, in any harness, and says how many it skipped, instead of stopping. It no longer prints Claude Code auto mode's reason for a blocked call, which is a model's text.
+- `standards` offers a Qwen Code explorer, `.qwen/agents/Explore.md`, on each user's own fast model. ADR 0014 amended.
+- `skill` knows Qwen Code's skill folders and has a Qwen row for evals; `help` has a Qwen row.
+
 ## [1.10.2] - 2026-12-20
 
 - `security-audit` clarifies change-only reviews, checks scope and cost before expensive work, distinguishes invalid and incomplete results from a pass, and groups unresolved checks by owner.

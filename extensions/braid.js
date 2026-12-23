@@ -1,4 +1,4 @@
-// braid for Pi, which runs no hooks.json: runs hooks/braid.cjs as the other harnesses do, and puts its
+// braid for Pi, which runs no command hooks: runs hooks/braid.cjs as the other harnesses do, and puts its
 // session output in a system prompt section that every run carries. Pi has no subagent event.
 // .js, not .cjs: Pi only discovers .ts and .js extensions. CommonJS, which Pi's loader (jiti) accepts.
 const path = require('node:path');

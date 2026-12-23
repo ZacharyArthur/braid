@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// braid hook: one script for Claude Code, Codex, ZCode and Vibe (ai.mistral.vibe/hooks.toml), and for Pi
-// through extensions/braid.js.
+// braid hook: one script for Claude Code and Qwen Code (.claude-plugin/plugin.json), Codex and ZCode (shell.json),
+// Vibe (ai.mistral.vibe/hooks.toml), and for Pi through extensions/braid.js.
 //   node braid.cjs session    SessionStart: inject core rules + project pointers + codebase map
 //   node braid.cjs prompt     UserPromptSubmit: track level / drift / adhd per session
 //   node braid.cjs subagent   SubagentStart: inject core rules into subagents
@@ -16,11 +16,15 @@ const ROOT = path.resolve(__dirname, '..');
 const CORE = path.join(ROOT, 'skills', 'braid', 'core.md');
 const ADHD = path.join(ROOT, 'skills', 'adhd', 'SKILL.md');
 const LEVELS = ['lite', 'full', 'ultra'];
-const DATA =
-  process.env.CLAUDE_PLUGIN_DATA ||
-  process.env.ZCODE_PLUGIN_DATA ||
-  process.env.PLUGIN_DATA ||
-  path.join(os.tmpdir(), 'braid');
+// Qwen Code writes this file into each plugin it installs; the repo never holds one. It passes no data folder, and a
+// variable inherited from another harness's shell must not name one, so state goes in Qwen's own home.
+const QWEN = fs.existsSync(path.join(ROOT, 'qwen-extension.json'));
+const DATA = QWEN
+  ? path.join((process.env.QWEN_HOME || '~/.qwen').replace(/^~(?=$|[\\/])/, os.homedir()), 'braid')
+  : process.env.CLAUDE_PLUGIN_DATA ||
+    process.env.ZCODE_PLUGIN_DATA ||
+    process.env.PLUGIN_DATA ||
+    path.join(os.tmpdir(), 'braid');
 let SESSIONS = path.join(DATA, 'sessions'); // Vibe's payload re-points it in run()
 
 const event = process.argv[2];
@@ -223,14 +227,17 @@ function onSession(input, st) {
   }
   const parts = [];
   if (st.mode !== 'off') parts.push(coreWithState(st.mode, input.cwd));
+  // Qwen puts the old session context, core included, back after a compaction whose hook returns nothing.
+  else if (QWEN && input.source === 'compact') parts.push('BRAID OFF for this session.');
   if (st.adhd) parts.push(adhd());
   return parts.filter(Boolean).join('\n\n');
 }
 
 function onPrompt(input, st, sid) {
   // ZCode's and Codex's skill pickers deliver invocations raw: "[$braid](<path>) lite" — normalize to "$braid lite".
-  // Pi invokes skills as "/skill:braid lite".
-  const prompt = String(input.prompt || '')
+  // Pi invokes skills as "/skill:braid lite". Qwen's terminal UI sends the expanded skill as `prompt` and the typed
+  // text as `submitted_prompt`.
+  const prompt = String(input.submitted_prompt || input.prompt || '')
     .trim()
     .toLowerCase()
     .replace(/^\[(\$[\w:-]+)\]\([^)]+\)\s*/, '$1 ');
@@ -293,7 +300,7 @@ function run(raw) {
   if (vibe && process.env.PLUGIN_DATA) SESSIONS = path.join(process.env.PLUGIN_DATA, 'sessions');
   const sid = input.session_id || input.sessionId;
   const st = load(sid);
-  const context =
+  let context =
     event === 'session'
       ? onSession(input, st)
       : event === 'prompt'
@@ -301,6 +308,8 @@ function run(raw) {
         : event === 'subagent' && st.mode !== 'off'
           ? core(st.mode)
           : '';
+  // Qwen drops prompt hook text identical to text already in the conversation; the timestamp makes each reply new.
+  if (QWEN && event === 'prompt' && context && input.timestamp) context += `\n${input.timestamp}`;
   if (context && EVENT_NAME) {
     // Synchronous: process.exit follows, and on macOS a pending pipe write dies with the process.
     const out = vibe

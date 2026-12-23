@@ -1,4 +1,4 @@
-# Vibe's hooks: the same hook as hooks/hooks.json. Plugin hooks run in the plugin's folder.
+# Vibe's hooks: the same hook as hooks/shell.json. Plugin hooks run in the plugin's folder.
 # No match on session_start, so it fires on startup, resume, clear and fork.
 [[hooks]]
 name = "session"

@@ -2,15 +2,15 @@
 
 Clean-code harness for AI coding agents. Three strands: **YAGNI > KISS > DRY**.
 
-A plugin for **Claude Code**, **Codex**, **ZCode**, **Pi** and **Vibe**: an always-on core that keeps generated code minimal, plus a workflow for grilling plans, writing specs, mapping repos, handing off and reviewing.
+A plugin for **Claude Code**, **Codex**, **ZCode**, **Pi**, **Vibe** and **Qwen Code**: an always-on core that keeps generated code minimal, plus a workflow for grilling plans, writing specs, mapping repos, handing off and reviewing.
 
 > Status: released and in use since v1.0.0. What each release changed: [CHANGELOG.md](CHANGELOG.md). Decisions: [braid/adr/](braid/adr/).
 
 ## Install
 
-Requires Node ≥ 18 on the PATH for the always-on hook. Without it the skills still work, but the core rules only load when a skill is invoked, and each hook call shows a harmless "node not found" error (the exact wording depends on your shell) until Node is installed.
+Requires Node ≥ 18 on the PATH for the always-on hook. Without it the skills still work, but the core rules only load when a skill is invoked, and each hook call shows a harmless "node not found" error (the exact wording depends on your shell) until Node is installed. Qwen Code shows nothing: start it with `QWEN_DEBUG_LOG_FILE=1` and look in `debug/` in its home folder, or in `QWEN_RUNTIME_DIR` if you set that.
 
-**Claude Code**
+**Claude Code** (2.1.139 or later)
 
 ```bash
 claude plugin marketplace add ZacharyArthur/braid
@@ -59,7 +59,20 @@ Where Vibe falls short of the others:
 - Without Node, each hook shows a warning and the session runs without braid.
 - `/braid:skill` has no Vibe route yet.
 
-**Updating:** in Claude Code, run `claude plugin marketplace update braid`, then `claude plugin update braid@braid` (in the Desktop app: sync the marketplace, then update the plugin), and start a new session. It finds an update only once a release raises the version. In the Claude app, sync the braid marketplace, then update the plugin. In Codex, `codex plugin marketplace upgrade braid` (or syncing the marketplace in the ChatGPT app) updates the plugin too. In ZCode, sync the marketplace, then uninstall and reinstall braid; updating alone keeps the old cached copy. In Pi, run `pi update git:github.com/ZacharyArthur/braid` (plain `pi update` updates only Pi itself), then start a new session. In Vibe, `git -C "$HOME/.vibe/plugins/braid" pull` (with `VIBE_HOME` set, the `plugins/braid` folder inside it), then start a new session.
+**Qwen Code** (CLI tested with 0.30.9; Desktop runs the same version inside, but its window is untested)
+
+```bash
+qwen extensions install ZacharyArthur/braid:braid
+```
+
+Then start a new session. The CLI and Desktop share `~/.qwen`, so one install serves both. Keep the `:braid`: without it Qwen shows a picker, where the other entry, `braid-context`, is for Claude Code only. Don't use `qwen extensions link` on a clone: it loads the skills without the hooks, so no core and no level. The install takes the latest GitHub release, not `main`. Skills are `/braid:<name>`, as in Claude Code, and each session's level is kept in `braid/` inside Qwen's home folder (`~/.qwen`, or `$QWEN_HOME`). To uninstall, run `qwen extensions uninstall braid`.
+
+Two gaps:
+
+- A braid command recalled from the terminal UI's history, or typed in Vim mode, doesn't switch the level: Qwen doesn't pass on the typed text. Type it again without Vim mode.
+- `/branch` starts at the default level.
+
+**Updating:** in Claude Code, run `claude plugin marketplace update braid`, then `claude plugin update braid@braid` (in the Desktop app: sync the marketplace, then update the plugin), and start a new session. It finds an update only once a release raises the version. In the Claude app, sync the braid marketplace, then update the plugin. In Codex, `codex plugin marketplace upgrade braid` (or syncing the marketplace in the ChatGPT app) updates the plugin too; **coming from 1.10.2 or earlier, then open `/hooks` and trust braid's hooks again**, or braid runs without its core and level. In ZCode, sync the marketplace, then uninstall and reinstall braid; updating alone keeps the old cached copy. In Pi, run `pi update git:github.com/ZacharyArthur/braid` (plain `pi update` updates only Pi itself), then start a new session. In Vibe, `git -C "$HOME/.vibe/plugins/braid" pull` (with `VIBE_HOME` set, the `plugins/braid` folder inside it), then start a new session. In Qwen Code, `qwen extensions update braid`, then start a new session.
 
 ## What's in it
 
@@ -83,14 +96,14 @@ Where Vibe falls short of the others:
 | `humanizer` | Make AI-written prose read like you |
 | `adhd` | Action-first answers; stays on until "stop adhd mode" |
 | `skill` | Write a new skill that stays small and triggers right; evals against a baseline and trigger tuning in any harness but Vibe (no route there yet), or Anthropic's `skill-creator` when you prefer it |
-| `retro` | Failures agents repeat across sessions, read from Claude Code, Codex, ZCode, Pi and Vibe transcripts, turned into AGENTS.md rules after a yes; then the harness's own usage, cost and config tools |
+| `retro` | Failures agents repeat across sessions, read from Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code transcripts, turned into AGENTS.md rules after a yes; then the harness's own usage, cost and config tools |
 | `help` | What each skill does and how to call it in your harness; `help <skill>` for one in depth |
 
 Only `braid`, `grilling`, `domain-modeling` and `map` load on their own; the rest wait for you to call them. Adding a skill or syncing upstream: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Mods
 
-Optional add-ons for **Claude Code only** (terminal and Desktop app, v2.1.287+), each a separate plugin in the same marketplace. Codex never lists them; ZCode lists them but can't run them; Pi and Vibe never load them. Install one with `claude plugin install <mod>@braid` (or `/plugin install <mod>@braid`), and switch it off or on in `/plugin`.
+Optional add-ons for **Claude Code only** (terminal and Desktop app, v2.1.287+), each a separate plugin in the same marketplace. Codex never lists them; ZCode and Qwen Code list them but can't run them; Pi and Vibe never load them. Install one with `claude plugin install <mod>@braid` (or `/plugin install <mod>@braid`), and switch it off or on in `/plugin`.
 
 | Mod | What it shows |
 |---|---|

@@ -1,10 +1,34 @@
 {
   "name": "braid",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "description": "Clean-code harness for AI coding agents: YAGNI > KISS > DRY, plus grilling, specs, wayfinding and reviews.",
   "author": { "name": "Zachary Arthur", "url": "https://github.com/ZacharyArthur" },
   "homepage": "https://github.com/ZacharyArthur/braid",
   "repository": "https://github.com/ZacharyArthur/braid",
   "license": "MIT",
-  "keywords": ["yagni", "kiss", "dry", "clean-code", "spec-driven", "grilling"]
+  "keywords": ["yagni", "kiss", "dry", "clean-code", "spec-driven", "grilling"],
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|branch",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs", "session"], "timeout": 15 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs", "prompt"], "timeout": 15 }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs", "subagent"], "timeout": 15 }
+        ]
+      }
+    ]
+  }
 }

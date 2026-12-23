@@ -26,7 +26,7 @@ Mods are Claude Code only (ADR 0011): each is its own plugin, so they never touc
 
 1. On the change's branch, before the PR: the new `version` in all four `plugin.json` files (the root one is Vibe's) (semver as the top of `CHANGELOG.md` defines it), and the change's CHANGELOG entry under `## [X.Y.Z] - YYYY-MM-DD`.
 2. After the squash merge, on that commit in `main`: `git tag -a vX.Y.Z -m "braid vX.Y.Z" <commit>`, then `git push origin vX.Y.Z`.
-3. `gh release create vX.Y.Z --verify-tag --title "braid vX.Y.Z" --notes-file <notes>`, the notes being that version's CHANGELOG section without its heading. Without the tag and release, GitHub's Releases page falls behind the manifests.
+3. `gh release create vX.Y.Z --verify-tag --title "braid vX.Y.Z" --notes-file <notes>`, the notes being that version's CHANGELOG section without its heading. Don't skip it: Qwen Code installs and updates from the latest GitHub release, so without one its users stay on the old version.
 
 ## Syncing upstream
 
