@@ -52,7 +52,7 @@ At session start, inside a git repo with no `braid/map.md`, the session hook SHA
 
 #### Scenario: Any harness
 
-- **WHEN** a session starts in Claude Code, Codex, ZCode, Pi or Vibe
+- **WHEN** a session starts in Claude Code, Codex, ZCode, Pi, Vibe or Qwen Code
 - **THEN** the map behaves the same
 
 ### Requirement: Pi harness
@@ -157,3 +157,77 @@ Installed in Mistral Vibe as a native plugin, braid SHALL inject the same core, 
 
 - **WHEN** `node` is missing or the hook times out
 - **THEN** Vibe shows its own hook warning and the session goes on without braid's context
+
+### Requirement: Qwen Code harness
+
+Installed in Qwen Code as an extension, braid SHALL inject the same core, project state and map as in the other harnesses, in Qwen's terminal UI, headless runs and Qwen Code Desktop alike, from one install. It SHALL track the same per-session level, and SHALL keep Qwen working when anything in braid fails.
+
+#### Scenario: Session starts in Qwen
+
+- **WHEN** a Qwen session starts, or is resumed, cleared or branched, with braid on
+- **THEN** the session's instructions carry the core for the session's level, the project pointers and, under the same conditions as elsewhere, the generated map
+
+#### Scenario: Windows without a POSIX shell
+
+- **WHEN** Qwen is started on Windows from PowerShell, cmd.exe or the Desktop app, or its home folder has a space in its path
+- **THEN** braid's hooks run as they do from Git Bash
+
+#### Scenario: Level switch in Qwen
+
+- **WHEN** the user types `/braid:braid lite`, `/braid:braid off` or `stop braid` in the terminal UI, a headless run or Desktop
+- **THEN** the level changes for that session as in Claude Code, and the confirmation line reaches the model with that message
+
+#### Scenario: Switching back in Qwen
+
+- **WHEN** the user switches to lite, then full, then lite again in one session
+- **THEN** all three confirmations reach the model, though Qwen drops hook text it has already delivered
+
+#### Scenario: Drift reminder in Qwen
+
+- **WHEN** drift is on
+- **THEN** every prompt restates the level, not only the first
+
+#### Scenario: Typed text withheld by Qwen
+
+- **WHEN** the user recalls a braid command from the terminal UI's history, or types it with Vim mode on
+- **THEN** the command is not seen, since Qwen hands the hook only the expanded skill text, and the level stays; typed again without Vim mode, it works
+
+#### Scenario: Level kept in Qwen
+
+- **WHEN** a Qwen session set to lite is resumed, even after a reboot or a braid update
+- **THEN** it resumes at lite, read from `braid/sessions/` in Qwen's home folder (`QWEN_HOME`, or `~/.qwen`), never from another harness's folder named in an inherited variable; as in the other harnesses, a level set more than seven days ago is forgotten once a new session has started since
+
+#### Scenario: Branch in Qwen
+
+- **WHEN** the user runs `/branch`
+- **THEN** the new session starts at the default level
+
+#### Scenario: After compaction in Qwen
+
+- **WHEN** Qwen compacts the conversation with braid on
+- **THEN** the core is injected again at the session's current level
+
+#### Scenario: Compaction in Qwen while off
+
+- **WHEN** Qwen compacts the conversation after "stop braid"
+- **THEN** the session goes on without the core
+
+#### Scenario: Subagents in Qwen
+
+- **WHEN** a Qwen session with braid on starts a subagent
+- **THEN** the subagent gets the core for the session's level, as in Claude Code
+
+#### Scenario: User-only skills in Qwen
+
+- **WHEN** a Qwen session lists its skills for the model
+- **THEN** only braid's model-invoked skills are listed, and every braid skill still runs as `/braid:<skill>`
+
+#### Scenario: Another harness's paths in Qwen
+
+- **WHEN** a braid skill installed in Qwen names a Claude Code file or folder
+- **THEN** it names Claude Code's own location, though Qwen rewrites such paths in the skills it installs
+
+#### Scenario: Broken environment in Qwen
+
+- **WHEN** `node` is missing or the hook times out
+- **THEN** the session goes on without braid's context

@@ -19,7 +19,7 @@ What `/braid:standards` offers for a project's AGENTS.md, and what it asks befor
 
 - **WHEN** the user picks braid's policy
 - **THEN** AGENTS.md's Delegation section says to delegate reads rather than writes, to delegate only when the output is large and the answer small, which tier locates, reviews, and plans and edits, what a subagent returns, to verify a subagent's claim before acting on it, and to fan out only for independent questions
-- **AND** it names the fast and mid tier models for each harness the user picked whose tiers a project file can set, Vibe's built-in `explore` with no models when the user picked Vibe, and the explorer agent for each one not declined (see Explorer declined)
+- **AND** it names the fast and mid tier models for each harness the user picked whose tiers a project file can set, Vibe's built-in `explore` with no models when the user picked Vibe, Qwen Code's `fast` selector and no mid tier model when the user picked Qwen Code, and the explorer agent for each one not declined (see Explorer declined)
 
 ### Requirement: Explorer routed to the fast tier
 
@@ -60,6 +60,11 @@ When braid's policy is chosen, `standards` SHALL offer, per harness the user pic
 
 - **WHEN** the explorer files are written
 - **THEN** `standards` tells the user how to see which model a subagent actually ran on, without spawning one itself
+
+#### Scenario: Qwen Code
+
+- **WHEN** the user says yes for Qwen Code
+- **THEN** a project-level agent replaces Qwen's built-in explorer and runs on the model each user has set as their fast model, and `standards` says it runs on the session's model for anyone who has set none
 
 ### Requirement: Delegation drift
 

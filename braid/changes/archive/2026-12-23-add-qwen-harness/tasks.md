@@ -55,7 +55,9 @@
 
 ## 7. By hand, before the release
 
+Archived 2026-12-23 with 4.8 and 7.1 to 7.3 open, the user's call: the command lines of Claude Code, Codex, ZCode, Qwen and Vibe are tested, and the desktop apps are checked from `main` after the merge. A patch release follows if one fails.
+
 - [ ] 7.1 Qwen CLI from PowerShell, the branch installed from a local path into a throwaway `QWEN_HOME`: core at session start, lite → full → lite, drift on two prompts, a resume at lite, `/clear`, `/branch` (starts at full, with the core), `stop braid`, a subagent, `/compress` in a long session; the model lists only braid's four model-invoked skills, and `/braid:help` runs
 - [ ] 7.2 Qwen Code Desktop with the same install: the core and a level switch in its window, and whether its extension manager can install and update braid (the README says which)
 - [ ] 7.3 Claude Code (terminal, and the Claude app if it runs hooks), Codex and ZCode, each **updated in place from 1.10.2**: no stale `hooks/hooks.json` is loaded, each hook the harness supports runs once, and the level switches. In Codex, note what it shows before the hooks are trusted again. Done 2026-12-23 for the Claude Code, Codex and ZCode command lines, in throwaway homes with a fake model; left: the apps
-- [ ] 7.4 Then `/braid:spec archive`
+- [x] 7.4 Then `/braid:spec archive`

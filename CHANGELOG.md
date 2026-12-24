@@ -2,7 +2,7 @@
 
 All notable changes to braid. Versions follow semver: major = a skill renamed or removed, or a `braid/` file braid reads moves or changes format; minor = a new skill or verb; patch = wording and upstream syncs.
 
-## [1.11.0] - 2026-12-21
+## [1.11.0] - 2026-12-23
 
 - **Fixed: no core and no level in Codex since 1.10.0.** Codex reads the root `plugin.json`, added then for Vibe, and then takes no hooks from its own manifest, so it loaded braid's skills and silently none of its hooks. The root file names them now. This needs Codex 0.175 or later.
 - **Action needed in Codex:** after updating, open `/hooks`, trust braid's hooks again and start a new thread. Their file moved, and Codex ties trust to its path; until you do, braid runs without its core and level.

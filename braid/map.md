@@ -1,4 +1,4 @@
-<!-- braid:map sha=d5df46f date=2026-12-21 -->
+<!-- braid:map sha=4dd9dcb date=2026-12-23 -->
 # Repo map
 
 braid: a clean-code harness plugin (an always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code,
