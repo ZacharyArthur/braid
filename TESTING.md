@@ -34,7 +34,7 @@ codex plugin marketplace add ZacharyArthur/braid
 codex plugin add braid@braid
 ```
 
-Run `codex`, open `/hooks`, review and trust braid's hooks, start a new thread.
+Run `codex`, open `/hooks`, review and trust braid's hooks, start a new thread. No braid hooks in `/hooks`, and no error: check that `codex features list` has `hooks` on, then that the root `plugin.json` still names them.
 
 - [ ] Core injected (ask for the braid level)
 - [ ] `$braid lite` confirms **lite**; resume that same thread later (`codex resume`) and ask again → still **lite** (proves UserPromptSubmit fires and Codex sends a session id)
@@ -43,7 +43,6 @@ Run `codex`, open `/hooks`, review and trust braid's hooks, start a new thread.
 - [ ] User-only skills don't auto-trigger
 - [ ] In a scratch repo, `$standards` with braid's delegation policy, yes to Codex → `.codex/agents/explorer.toml`; on the next explorer run, `/agent` to its thread, then `/status` shows `gpt-6-luna`
 - [ ] Updated in place from the previous release: `/hooks` lists each of braid's three hooks once; if the hooks changed, note what Codex shows before they are trusted again
-- [ ] With the root `plugin.json` (Vibe's manifest) in the tree, braid installs and its hooks run as before
 
 ## ZCode
 
@@ -56,7 +55,7 @@ Install from the plugin marketplace (GitHub source `ZacharyArthur/braid`).
 - [ ] Skills listed in Settings → Skills (plugin skills have no switch there)
 - [ ] `/braid:spec propose add-something` → `braid/changes/add-something/`; a new session's Project state shows it
 - [ ] `/braid:standards` with braid's delegation policy, giving the model picker's Flash id: accept the ZCode project explorer → `.zcode/agents/braid-explore.md`; in a new session, ask which subagents it can delegate to and note whether Settings → Subagents lists it on Flash (record both in `delegation.md`). Not available: rerun `/braid:standards delegation`, accept the fallback → `~/.zcode/agents/braid-explore.md`, listed in a new session. Decline both → the Settings step is shown and nothing is written
-- [ ] With the root `plugin.json` (Vibe's manifest) in the tree, braid installs and its hooks run as before
+- [ ] With the root `plugin.json` (Vibe's and Codex's manifest) in the tree, braid installs and its hooks run as before
 
 ## Pi
 

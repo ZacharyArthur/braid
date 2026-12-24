@@ -35,13 +35,15 @@
 | Claude Code has a `fork` source that today's matcher leaves out | its hooks reference; round 1 |
 | ZCode reads `hooks/hooks.json` and also a `hooks` path in its manifest; its events do not include `SubagentStart` | ZCode's source, `listPluginHookSources` and its event list |
 | Codex stores hook trust under a key with the hooks file's path (`braid@braid:hooks/hooks.json:session_start:0:0`) | the author's Codex config |
+| Beside a root `plugin.json`, Codex 0.180.0 loads hooks only when its `extensions["com.openai"].hooks` names them; with 1.10.2 it lists none. Named: 3 hooks on 0.175.0, 0.176.1, 0.177.0, 0.177.1, 0.178.0, 0.179.0 and 0.180.0; none on 13 versions from 0.151.0 to 0.174.0; 3 on 0.144.6, which ignores the root manifest. Without a `com.openai` section the display details still come from `.codex-plugin/plugin.json`; with one, only from there | `hooks/list` of each version's app server, throwaway `CODEX_HOME`; OpenAI's plugin docs |
+| Updated in place from 1.10.2, before trust is given again, Codex runs no braid hook and `codex exec` says nothing about it | 0.180.0, fake model |
 | The inline hooks run with a space in `QWEN_HOME`, and with no `node` Qwen answers normally | round 1, probe |
 | Updated in place from 1.10.2 to the finished branch, Claude Code and Qwen are left with no `hooks/hooks.json`; Qwen asks `[Y/n]` first, and its level switch works afterwards | probe, local marketplace and path in isolated homes |
 | After a compaction whose `SessionStart` hook returns nothing, Qwen puts the previous session context back: with braid off, the core returned | round 1 of the code review; probe, `/compress` after "stop braid", before and after the fix |
 | Displays of 8 KiB to 4 MiB are stored deflated in `$qwenDisplayEnvelope`; a fork's copied records carry `forkedFrom`; archived sessions move to `chats/archive/`; archiving also writes `archive/archive-meta.jsonl`; Qwen tells its session files by `/^[0-9a-fA-F-]{32,36}\.jsonl$/`; `qwen serve` writes `<id>.ledger.jsonl` beside a session; a deferred tool is recorded as `tool_call` | source; the reviewers' own runs |
 | A call the user declines in the terminal UI is recorded as `cancelled`; one a permission rule blocks as `error`, `execution_denied` | probe |
 
-Not verified, and covered by tasks 4.8 and 7.x: any real model, Desktop's own window and extension manager, an update in place in Codex and ZCode, what Codex shows before trust is given again, and ZCode and the Claude app with the new wiring.
+Not verified, and covered by tasks 4.8 and 7.x: any real model, Desktop's own window and extension manager, what Codex's own screens show before trust is given again, ZCode's marketplace over GitHub (its CLI was tested from a local folder), and the Codex, ZCode and Claude apps.
 
 Not verified and not covered: macOS and Linux, and Claude Code before 2.1.139, which the README calls unsupported.
 

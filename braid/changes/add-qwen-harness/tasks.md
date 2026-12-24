@@ -7,6 +7,7 @@
 - [x] 2.1 `.claude-plugin/plugin.json`: inline `hooks` for `SessionStart`, `UserPromptSubmit` and `SubagentStart`, exec form, `timeout: 15`; `SessionStart` matcher `startup|resume|clear|compact|branch`
 - [x] 2.2 `git mv hooks/hooks.json hooks/shell.json`; `.codex-plugin/plugin.json` `hooks` and a new `.zcode-plugin/plugin.json` `hooks` point to `./hooks/shell.json`; fix the mentions in `extensions/braid.js` and `ai.mistral.vibe/hooks.toml`
 - [x] 2.3 `check.cjs`: the inline hooks (event, `node`, exact `args`, timeout 1-15 s, the matcher fires on all five sources and not on `fork`); today's `hooks.json` checks moved to `shell.json`; the Codex and ZCode paths exist; `hooks/hooks.json` must not exist. Mutations: restoring `hooks/hooks.json`, dropping an event or dropping `branch` fails it
+- [x] 2.4 Found while testing 7.3: Codex has loaded no hooks since 1.10.0, because beside a root `plugin.json` it takes none from its own manifest. The root manifest names the hooks and the display details under `extensions["com.openai"]`; `check.cjs` requires both, the details equal to `.codex-plugin/plugin.json`'s
 
 ## 3. The hook in Qwen
 
@@ -56,5 +57,5 @@
 
 - [ ] 7.1 Qwen CLI from PowerShell, the branch installed from a local path into a throwaway `QWEN_HOME`: core at session start, lite → full → lite, drift on two prompts, a resume at lite, `/clear`, `/branch` (starts at full, with the core), `stop braid`, a subagent, `/compress` in a long session; the model lists only braid's four model-invoked skills, and `/braid:help` runs
 - [ ] 7.2 Qwen Code Desktop with the same install: the core and a level switch in its window, and whether its extension manager can install and update braid (the README says which)
-- [ ] 7.3 Claude Code (terminal, and the Claude app if it runs hooks), Codex and ZCode, each **updated in place from 1.10.2**: no stale `hooks/hooks.json` is loaded, each hook the harness supports runs once, and the level switches. In Codex, note what it shows before the hooks are trusted again
+- [ ] 7.3 Claude Code (terminal, and the Claude app if it runs hooks), Codex and ZCode, each **updated in place from 1.10.2**: no stale `hooks/hooks.json` is loaded, each hook the harness supports runs once, and the level switches. In Codex, note what it shows before the hooks are trusted again. Done 2026-12-23 for the Claude Code, Codex and ZCode command lines, in throwaway homes with a fake model; left: the apps
 - [ ] 7.4 Then `/braid:spec archive`

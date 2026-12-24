@@ -9,7 +9,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 ## Entry points
 
 - `.claude-plugin/plugin.json` `hooks`: what Claude Code and Qwen Code load. It runs `hooks/braid.cjs session|prompt|subagent` on SessionStart, UserPromptSubmit and SubagentStart, in exec form.
-- `hooks/shell.json`: the same three hooks as command strings, which Codex and ZCode load through the `hooks` path in their manifests (ZCode has no SubagentStart).
+- `hooks/shell.json`: the same three hooks as command strings, which Codex loads through `extensions["com.openai"].hooks` in the root `plugin.json` and ZCode through `hooks` in its manifest (ZCode has no SubagentStart).
 - `extensions/braid.js`: Pi's hooks. It spawns `node hooks/braid.cjs session|prompt` on `session_start` and `input`, and sets the `braid` system prompt section in `before_agent_start`.
 - `plugin.json` + `ai.mistral.vibe/hooks.toml`: what Vibe loads (a native Agent Plugins manifest). It runs `node hooks/braid.cjs session|prompt` on `session_start` and `pre_agent` (`match = "main"`), from the session's copy of the plugin.
 - `skills/<name>/SKILL.md`: each skill, invoked as `/braid:<name>` (`$braid` in Codex and ZCode, `/skill:<name>` in Pi).
@@ -32,7 +32,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 | `skills/retro/` | clean-room: recurring tool failures from every harness's transcripts → AGENTS.md rules, then a router to vendor tools | `SKILL.md`, `retro.cjs` (the extractor) |
 | `skills/{grilling,grill-me,grill-with-docs,domain-modeling,adhd,humanizer,security-audit,systematic-debugging}/` | vendored with surgical edits, pinned in `UPSTREAM.md` | `LICENSE`, `SKILL.md` (see Braid review boundaries in `security-audit` for diff scope, consent and outcomes) |
 | `skills/*/agents/openai.yaml` | Codex policy; marks user-only skills | per skill |
-| `.claude-plugin/`, `.codex-plugin/`, `.zcode-plugin/`, root | the manifests (Claude Code's also serves Qwen Code, which converts it at install; the root one is Vibe's, with no description), one shared version | `plugin.json` |
+| `.claude-plugin/`, `.codex-plugin/`, `.zcode-plugin/`, root | the manifests (Claude Code's also serves Qwen Code, which converts it at install; the root one is Vibe's and Codex's, with no description; `.codex-plugin/` serves only a Codex too old to read it), one shared version | `plugin.json` |
 | `ai.mistral.vibe/` | Vibe's hooks, enabled by the root manifest's `ai.mistral.vibe` extension | `hooks.toml` |
 | `.claude-plugin/marketplace.json` | Claude marketplace: `braid` plus the mod's entry (the mod's manifest and version live here) | |
 | `.agents/plugins/marketplace.json` | Codex marketplace, which installs from GitHub `main` | |
@@ -89,6 +89,7 @@ It then runs `check`, `dry` and the blind `complete` judge, and `report` writes 
 - Creating this file switches off the generated map (`hooks/map.cjs`) in this repo's sessions; the session hook then points to `braid/map.md` and its staleness instead.
 - Pi's state lives in `<Pi agent folder>/braid/sessions/`: the extension passes it as `PLUGIN_DATA` and drops `CLAUDE_PLUGIN_DATA`/`ZCODE_PLUGIN_DATA` in any case, which the hook would prefer. The extension re-runs the session hook after any prompt reply starting `BRAID`, so that prefix is an interface: every state change, ADHD toggles included, must confirm with a `BRAID` line.
 - Never add a `hooks/hooks.json`: Claude Code loads it beside the inline hooks and runs each hook twice. Codex keys trust by the hooks file's path, so renaming `hooks/shell.json` again would make every Codex user trust the hooks once more (ADR 0002).
+- Beside a root `plugin.json`, Codex takes no hooks from `.codex-plugin/plugin.json`, so their path must be under `extensions["com.openai"]`; that section in turn replaces the display details, so they are repeated there. 0.175 is the first version to load them; 0.151 to 0.174 load none from a root manifest, and 0.144.6 doesn't read it (checked 2026-12-23).
 - Qwen Code, as of 0.30.9: on Windows outside Git Bash it mangles quotes in a command string, so its hooks need exec form; it fills in `${CLAUDE_PLUGIN_ROOT}` in `args` only for hooks inline in the manifest; it drops prompt hook text identical to text already in the conversation; it puts the old session context back after a compaction whose hook returns nothing, so braid answers even while off; and it rewrites `.claude/` to `.qwen/` in every Markdown file it installs, so braid's own skills write the folder without the slash. A failed hook shows only in its debug log.
 - `hooks/braid.cjs` must never throw or block. The stdin fallback timer stays ref'd on purpose, because Windows can swallow stdin's `end`.
 - Scripts are `.cjs` so that a parent `"type": "module"` can't break them; `check.cjs` tests exactly that.

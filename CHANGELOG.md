@@ -4,7 +4,8 @@ All notable changes to braid. Versions follow semver: major = a skill renamed or
 
 ## [1.11.0] - 2026-12-21
 
-- **Action needed in Codex:** after updating, open `/hooks` and trust braid's hooks again. Their file moved, and Codex ties trust to its path; until you do, braid runs without its core and level.
+- **Fixed: no core and no level in Codex since 1.10.0.** Codex reads the root `plugin.json`, added then for Vibe, and then takes no hooks from its own manifest, so it loaded braid's skills and silently none of its hooks. The root file names them now. This needs Codex 0.175 or later.
+- **Action needed in Codex:** after updating, open `/hooks`, trust braid's hooks again and start a new thread. Their file moved, and Codex ties trust to its path; until you do, braid runs without its core and level.
 - **Claude Code 2.1.139 or later is now required**, the first version that runs hooks in exec form.
 - **Qwen Code** (CLI tested with 0.30.9; Desktop runs the same version inside, but its window is untested) is the sixth harness, with no adapter: `qwen extensions install ZacharyArthur/braid:braid`, then a new session. The core, level switch, drift line, project pointers, generated map, subagents and re-injection after compaction work as in Claude Code, on Windows from any shell, and the level is kept in `braid/` in Qwen's home folder. Two gaps: a braid command recalled from history or typed in Vim mode isn't seen, and `/branch` starts at the default level. ADR 0002 amended.
 - Hook wiring: Claude Code and Qwen Code read the hooks from `.claude-plugin/plugin.json`; Codex and ZCode from `hooks/shell.json`, formerly `hooks/hooks.json`. The hooks themselves do the same as before.

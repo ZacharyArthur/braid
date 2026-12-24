@@ -55,9 +55,21 @@ try {
   if (v.extensions?.['ai.mistral.vibe']?.schemaVersion !== 1)
     fail('plugin.json: extensions["ai.mistral.vibe"].schemaVersion must be 1, or Vibe runs no hooks');
   if ('description' in v) fail('plugin.json: no description (Vibe would inject it into every session)');
+  // Codex takes no hooks from .codex-plugin/plugin.json beside this manifest, and with this section no display details
+  // either. It drops the whole plugin on a displayName that isn't text.
+  const codex = v.extensions?.['com.openai'];
+  if (codex?.hooks !== './hooks/shell.json')
+    fail('plugin.json: extensions["com.openai"].hooks must be "./hooks/shell.json", or Codex runs no hooks');
+  const shown = codex?.interface;
+  const same = require('node:util').isDeepStrictEqual(shown, JSON.parse(read('.codex-plugin/plugin.json')).interface);
+  if (typeof shown?.displayName !== 'string' || !same)
+    fail(
+      'plugin.json: extensions["com.openai"].interface must have a displayName and equal .codex-plugin/plugin.json\'s',
+    );
 } catch {} // unreadable: reported with the manifests above
 
-// Codex and ZCode find braid's hooks only through this path (skills/ is ZCode's default, and named for Codex).
+// ZCode, and a Codex too old to read the root manifest, find braid's hooks only through this path (skills/ is ZCode's
+// default, and named for Codex).
 for (const m of ['.codex-plugin/plugin.json', '.zcode-plugin/plugin.json']) {
   let j = {};
   try {

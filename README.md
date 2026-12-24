@@ -21,7 +21,7 @@ claude plugin install braid@braid
 
 **Claude app** (claude.ai and the Desktop app's chat): add `https://github.com/ZacharyArthur/braid` as a marketplace in the app's plugin settings and install braid. That copy belongs to your account, separate from Claude Code's. Claude Code uses it only when braid isn't installed there; when both are, Claude Code's own copy wins, so update both or keep just one.
 
-**Codex**
+**Codex** (0.175 or later: most older ones load the skills but not the hooks)
 
 ```bash
 codex plugin marketplace add ZacharyArthur/braid
@@ -72,7 +72,7 @@ Two gaps:
 - A braid command recalled from the terminal UI's history, or typed in Vim mode, doesn't switch the level: Qwen doesn't pass on the typed text. Type it again without Vim mode.
 - `/branch` starts at the default level.
 
-**Updating:** in Claude Code, run `claude plugin marketplace update braid`, then `claude plugin update braid@braid` (in the Desktop app: sync the marketplace, then update the plugin), and start a new session. It finds an update only once a release raises the version. In the Claude app, sync the braid marketplace, then update the plugin. In Codex, `codex plugin marketplace upgrade braid` (or syncing the marketplace in the ChatGPT app) updates the plugin too; **coming from 1.10.2 or earlier, then open `/hooks` and trust braid's hooks again**, or braid runs without its core and level. In ZCode, sync the marketplace, then uninstall and reinstall braid; updating alone keeps the old cached copy. In Pi, run `pi update git:github.com/ZacharyArthur/braid` (plain `pi update` updates only Pi itself), then start a new session. In Vibe, `git -C "$HOME/.vibe/plugins/braid" pull` (with `VIBE_HOME` set, the `plugins/braid` folder inside it), then start a new session. In Qwen Code, `qwen extensions update braid`, then start a new session.
+**Updating:** in Claude Code, run `claude plugin marketplace update braid`, then `claude plugin update braid@braid` (in the Desktop app: sync the marketplace, then update the plugin), and start a new session. It finds an update only once a release raises the version. In the Claude app, sync the braid marketplace, then update the plugin. In Codex, `codex plugin marketplace upgrade braid` (or syncing the marketplace in the ChatGPT app) updates the plugin too; **coming from 1.10.2 or earlier, then open `/hooks`, trust braid's hooks again and start a new thread**, or braid runs without its core and level. In ZCode, sync the marketplace, then uninstall and reinstall braid; updating alone keeps the old cached copy. In Pi, run `pi update git:github.com/ZacharyArthur/braid` (plain `pi update` updates only Pi itself), then start a new session. In Vibe, `git -C "$HOME/.vibe/plugins/braid" pull` (with `VIBE_HOME` set, the `plugins/braid` folder inside it), then start a new session. In Qwen Code, `qwen extensions update braid`, then start a new session.
 
 ## What's in it
 
