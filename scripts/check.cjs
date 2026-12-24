@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// braid repo check: manifests, hooks.json, skill frontmatter, hook behavior, always-on budget, provenance and licenses.
+// braid repo check: manifests, hook wiring, skill frontmatter, hook behavior, always-on budget, provenance and licenses.
 // Run: node scripts/check.cjs
 'use strict';
 const fs = require('node:fs');
@@ -10,6 +10,11 @@ const errors = [];
 const fail = (msg) => errors.push(msg);
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(root, p));
+// Every file under a folder. By hand: readdirSync's `recursive` needs Node 18.17, and older ones ignore it.
+const tree = (d) =>
+  fs
+    .readdirSync(d, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? tree(path.join(d, e.name)) : [path.join(d, e.name)]));
 
 // Manifests: valid JSON, named braid, one shared version.
 const manifests = [
@@ -50,57 +55,76 @@ try {
   if (v.extensions?.['ai.mistral.vibe']?.schemaVersion !== 1)
     fail('plugin.json: extensions["ai.mistral.vibe"].schemaVersion must be 1, or Vibe runs no hooks');
   if ('description' in v) fail('plugin.json: no description (Vibe would inject it into every session)');
+  // Codex takes no hooks from .codex-plugin/plugin.json beside this manifest, and with this section no display details
+  // either. It drops the whole plugin on a displayName that isn't text.
+  const codex = v.extensions?.['com.openai'];
+  if (codex?.hooks !== './hooks/shell.json')
+    fail('plugin.json: extensions["com.openai"].hooks must be "./hooks/shell.json", or Codex runs no hooks');
+  const shown = codex?.interface;
+  const same = require('node:util').isDeepStrictEqual(shown, JSON.parse(read('.codex-plugin/plugin.json')).interface);
+  if (typeof shown?.displayName !== 'string' || !same)
+    fail(
+      'plugin.json: extensions["com.openai"].interface must have a displayName and equal .codex-plugin/plugin.json\'s',
+    );
 } catch {} // unreadable: reported with the manifests above
 
-// Paths a manifest points at must exist (Claude Code and ZCode use the defaults: skills/, hooks/hooks.json).
-const codex = (() => {
+// ZCode, and a Codex too old to read the root manifest, find braid's hooks only through this path (skills/ is ZCode's
+// default, and named for Codex).
+for (const m of ['.codex-plugin/plugin.json', '.zcode-plugin/plugin.json']) {
+  let j = {};
   try {
-    return JSON.parse(read('.codex-plugin/plugin.json'));
-  } catch {
-    return {};
-  }
-})();
-for (const key of ['skills', 'hooks'])
-  if (!codex[key] || !exists(codex[key])) fail(`.codex-plugin/plugin.json: ${key} "${codex[key]}" does not exist`);
+    j = JSON.parse(read(m));
+  } catch {} // unreadable: reported with the manifests above
+  if (j.hooks !== './hooks/shell.json') fail(`${m}: hooks must be "./hooks/shell.json", not "${j.hooks}"`);
+  if (m.startsWith('.codex') && (!j.skills || !exists(j.skills))) fail(`${m}: skills "${j.skills}" does not exist`);
+}
 
-// hooks/hooks.json is what every harness actually loads: each event must run this hook with its argument.
-try {
-  const { hooks } = JSON.parse(read('hooks/hooks.json'));
-  for (const [event, arg] of [
-    ['SessionStart', 'session'],
-    ['UserPromptSubmit', 'prompt'],
-    ['SubagentStart', 'subagent'],
-  ]) {
-    const runs = (g) =>
-      (g.hooks || []).some(
-        (h) =>
-          h.type === 'command' &&
-          h.command === `node "\${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs" ${arg}` &&
-          h.timeout > 0 &&
-          h.timeout <= 15,
-      );
-    const groups = (hooks[event] || []).filter(runs);
-    if (!groups.length)
-      fail(
-        `hooks/hooks.json: ${event} must run node "\${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs" ${arg} with a timeout of 1-15 s`,
-      );
-    // The group running the session hook must fire for every session source (matchers are regexes).
-    if (event === 'SessionStart') {
-      const fires = (src) =>
-        groups.some((g) => {
-          if (!g.matcher || g.matcher === '*') return true;
-          try {
-            return new RegExp(`^(?:${g.matcher})$`).test(src);
-          } catch {
-            return false;
-          }
-        });
-      for (const src of ['startup', 'resume', 'clear', 'compact'])
-        if (!fires(src)) fail(`hooks/hooks.json: SessionStart hook does not fire on "${src}"`);
+// Two wirings of the same hook, each event with its argument. Claude Code and Qwen Code read the one in Claude Code's
+// manifest: exec form, since Qwen mangles a quoted path on Windows, and inline, since Qwen fills in the root only there.
+// Codex and ZCode read hooks/shell.json. Claude Code loads a hooks/hooks.json as well, so one would run every hook twice.
+if (exists('hooks/hooks.json')) fail('hooks/hooks.json: must not exist, or Claude Code runs every hook twice');
+const SCRIPT = `\${CLAUDE_PLUGIN_ROOT}/hooks/braid.cjs`;
+for (const [file, sources, runsHook] of [
+  [
+    '.claude-plugin/plugin.json',
+    ['startup', 'resume', 'clear', 'compact', 'branch'],
+    (h, arg) => h.command === 'node' && JSON.stringify(h.args) === JSON.stringify([SCRIPT, arg]),
+  ],
+  [
+    'hooks/shell.json',
+    ['startup', 'resume', 'clear', 'compact'],
+    (h, arg) => h.command === `node "${SCRIPT}" ${arg}` && !h.args,
+  ],
+]) {
+  try {
+    const { hooks } = JSON.parse(read(file));
+    for (const [event, arg] of [
+      ['SessionStart', 'session'],
+      ['UserPromptSubmit', 'prompt'],
+      ['SubagentStart', 'subagent'],
+    ]) {
+      const [group, ...groups] = hooks[event] || [];
+      const [h, ...more] = group?.hooks || [];
+      // Any other key (`async`, `if`, `once`) could delay or skip the hook.
+      const plain = Object.keys(h || {}).every((k) => ['type', 'command', 'args', 'timeout'].includes(k));
+      const timed = typeof h?.timeout === 'number' && h.timeout >= 1 && h.timeout <= 15;
+      const good = h?.type === 'command' && runsHook(h, arg) && plain && timed;
+      if (!good || more.length || groups.length)
+        fail(`${file}: ${event} must run node ${SCRIPT} ${arg}, once and nothing else, with a timeout of 1-15 s`);
+      // The session hook must fire for every session source (matchers are regexes), but not for Claude Code's `fork`.
+      // The others fire always: a matcher on SubagentStart would leave some agents without the core.
+      const matcher = group?.matcher;
+      if (event !== 'SessionStart') {
+        if (matcher !== undefined) fail(`${file}: ${event} must have no matcher`);
+        continue;
+      }
+      const fires = (src) => typeof matcher === 'string' && new RegExp(`^(?:${matcher})$`).test(src);
+      for (const src of sources) if (!fires(src)) fail(`${file}: SessionStart hook does not fire on "${src}"`);
+      if (fires('fork')) fail(`${file}: SessionStart hook fires on "fork"`);
     }
+  } catch (e) {
+    fail(`${file}: ${e.message}`);
   }
-} catch (e) {
-  fail(`hooks/hooks.json: ${e.message}`);
 }
 
 // ai.mistral.vibe/hooks.toml is what Vibe loads, run in the plugin's folder. Only the TOML it uses: [[hooks]]
@@ -564,6 +588,61 @@ let alwaysOn = 0;
       fs.existsSync(path.join(claudeData, 'sessions', 'claude-too.json')),
       'a Claude payload no longer prefers CLAUDE_PLUGIN_DATA',
     );
+
+    // Qwen Code, told by the file it writes into each plugin it installs: state under QWEN_HOME whatever the inherited
+    // variables say, the typed text read from submitted_prompt, and no two prompt replies alike.
+    const qwenHome = path.join(tmp, 'qwen home');
+    const qwen = (event, input, env = {}) =>
+      hook(
+        event,
+        { session_id: 'qwen', ...input },
+        { QWEN_HOME: qwenHome, ZCODE_PLUGIN_DATA: claudeData, PLUGIN_DATA: vibeData, ...env },
+      );
+    const typed = (text, timestamp) => ({
+      prompt: 'Base directory for this skill: x',
+      submitted_prompt: text,
+      timestamp,
+    });
+    const elsewhere = qwen('prompt', typed('/braid:braid lite', 'T0'));
+    expect(
+      elsewhere.startsWith('BRAID LEVEL: lite') &&
+        !elsewhere.includes('T0') &&
+        fs.existsSync(path.join(claudeData, 'sessions', 'qwen.json')) &&
+        !fs.existsSync(qwenHome),
+      'a plugin copy without qwen-extension.json is taken for Qwen',
+    );
+    fs.writeFileSync(path.join(plugin, 'qwen-extension.json'), '{}');
+    expect(qwen('session', { source: 'startup' }).includes('level: full'), "Qwen read another harness's state");
+    const first = qwen('prompt', typed('/braid:braid lite', 'T1'));
+    const second = qwen('prompt', typed('/braid:braid lite', 'T2'));
+    expect(first.startsWith('BRAID LEVEL: lite'), "Qwen's submitted_prompt not read");
+    expect(first.endsWith('\nT1') && second.endsWith('\nT2'), "Qwen's confirmations carry no timestamp");
+    expect(qwen('session', { source: 'resume' }).includes('level: lite'), 'Qwen resume lost the level');
+    expect(fs.existsSync(path.join(qwenHome, 'braid', 'sessions', 'qwen.json')), "Qwen's state not under QWEN_HOME");
+    qwen('prompt', { prompt: '/braid:braid drift on', timestamp: 'T3' }); // headless and Desktop send only `prompt`
+    const drifts = ['T4', 'T5'].map((timestamp) => qwen('prompt', { prompt: 'fix the bug', timestamp }));
+    expect(
+      drifts[0].startsWith('braid: lite') && drifts[0] !== drifts[1],
+      "Qwen's drift lines missing or alike, so Qwen would drop them",
+    );
+    // Off, a compaction must still get an answer: Qwen puts the old core back when the hook returns nothing.
+    qwen('prompt', { prompt: 'stop braid', timestamp: 'T6' });
+    expect(
+      qwen('session', { source: 'compact' }) === 'BRAID OFF for this session.',
+      'a Qwen compaction after "stop braid" is not told that braid is off',
+    );
+    expect(qwen('session', { source: 'resume' }) === '', 'Qwen gets text at a resume while braid is off');
+    // QWEN_HOME unset or with a leading ~: Qwen's own default and expansion.
+    for (const [value, dir] of [
+      ['', '.qwen'],
+      ['~/q', 'q'],
+    ]) {
+      qwen('prompt', { prompt: 'stop braid' }, { QWEN_HOME: value, HOME: tmp, USERPROFILE: tmp });
+      expect(
+        fs.existsSync(path.join(tmp, dir, 'braid', 'sessions', 'qwen.json')),
+        `Qwen's state not in ~/${dir} with QWEN_HOME "${value}"`,
+      );
+    }
   } catch (e) {
     fail(`hook: ${e.message}`);
   } finally {
@@ -593,7 +672,7 @@ let alwaysOn = 0;
   }
 }
 
-// retro's extractor on a fake home with all five stores: recurring failures counted across harnesses, one-offs,
+// retro's extractor on a fake home with all six stores: recurring failures counted across harnesses, one-offs,
 // other projects and prompt text left out, the window and `all` honored, insights read, nothing written.
 {
   // realpath: macOS's tmpdir is a symlink, and retro compares against the physical cwd.
@@ -641,6 +720,10 @@ let alwaysOn = 0;
       `The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said:\nno, push failed last time; SECRET_FEEDBACK_${w}`;
     claude(proj, 'r1', 'git push', rejected(1));
     claude(proj, 'r2', 'git push', rejected(2));
+    // Auto mode's reason for a block is a model's words, and can quote the prompt. Claude Code has two wordings.
+    for (const [n, by] of ['was denied by the Claude Code auto mode classifier', 'has been denied'].entries())
+      for (const id of ['b', 'd'])
+        claude(proj, `${id}${n}`, 'git push', `Permission for this action ${by}. Reason: SECRET_REASON`);
     claude(proj, 's3', 'npm run x', 'npm error Missing script: "x"');
     claude(other, 'o1', 'npm run y', 'npm error Missing script: "y"');
     write('.claude/projects/.DS_Store', ''); // a stray file must not stop the run
@@ -769,8 +852,125 @@ let alwaysOn = 0;
     vibeSession('v4', { cwd: other, chunk: [gitExit] });
     write('.vibe/logs/session/unified/v5/meta.json', '{not json');
     write('.vibe/logs/session/unified/v6/meta.json', 'null');
-    write('.vibe/logs/session/unified/v7/meta.json', '{"origin_directory":123}');
+    write('.vibe/logs/session/unified/v7/meta.json', '{"origin_directory":0}');
+    // No damage: Vibe allows a session without a folder, and a folder without metadata is no session.
+    write('.vibe/logs/session/unified/none/meta.json', '{"origin_directory":null}');
+    write('.vibe/logs/session/unified/empty/chunks/a.json', '[]');
+    // Damaged, but older than the window: not reported.
+    write('.vibe/logs/session/unified/old/meta.json', '{not json');
+    fs.utimesSync(path.join(tmp, '.vibe/logs/session/unified/old/meta.json'), 0, 0);
     write('.vibe/logs/session/unified/.session-index.json', '{}');
+    // Qwen sessions, records shaped as Qwen writes them: `response.error` wraps the output, `resultDisplay.output` has it
+    // bare. Every one but the ledger opens with a line that isn't JSON and a record with a null part.
+    const shell = (command, status, output, { error = null, deferred = false, pack = false, forkedFrom } = {}) => {
+      const display = { type: 'shell_result', output, exitCode: 1, error };
+      const name = deferred ? 'tool_call' : 'run_shell_command';
+      const args = deferred ? { name: 'run_shell_command', arguments: { command } } : { command };
+      const wrapped = `Directory: (root)\nOutput (stdout and stderr combined): ${output}\nExecution Error: (none)\nExit Code: 1`;
+      const packed = () => ({
+        $qwenDisplayEnvelope: 1,
+        enc: 'deflate',
+        data: require('node:zlib').deflateRawSync(JSON.stringify(display)).toString('base64'),
+      });
+      return [
+        { type: 'assistant', forkedFrom, message: { parts: [{ functionCall: { id: command, name, args } }] } },
+        {
+          type: 'tool_result',
+          forkedFrom,
+          message: {
+            parts: [
+              {
+                functionResponse: {
+                  id: command,
+                  name,
+                  response: { [status === 'success' ? 'output' : 'error']: wrapped },
+                },
+              },
+            ],
+          },
+          toolCallResult: { status, resultDisplay: pack ? packed() : display },
+        },
+      ];
+    };
+    const qwen = (file, records, cwd = proj) =>
+      write(
+        file,
+        `{not json\n${jsonl(
+          { type: 'user', cwd, message: { parts: [{ text: 'SECRET_QWEN_PROMPT' }] } },
+          { type: 'user', cwd, message: { parts: [null] } },
+          ...records,
+        )}`,
+      );
+    const push = (branch, status = 'error', more = {}) =>
+      shell('git push', status, `fatal: can't find upstream '${branch}'`, more);
+    const timeout = (partial) =>
+      shell('sleep 9', 'error', partial, { error: 'Command timed out after 1500ms before it could complete.' });
+    // Auto mode's reason for a block is a model's, and can quote the prompt.
+    const denied = () => {
+      const [call, result] = shell('curl x', 'error', '');
+      const reason = 'Blocked by auto mode policy: SECRET_QWEN_REASON';
+      result.message.parts[0].functionResponse.response = { error: reason };
+      result.toolCallResult = { status: 'error', resultDisplay: reason, errorType: 'execution_denied' };
+      return [call, result];
+    };
+    const chats = '.qwen/projects/p/chats';
+    const qid = (n) => `${String(n).padStart(32, '0')}.jsonl`; // Qwen's session files are named by an id this long
+    // In the `git` group: q1; q2, a deferred call that exits 1 on a status of success, its display compressed; and q3,
+    // archived. Not in it: q4, cancelled, and q5, a fork whose copy of q1's call never ran again. q3 and q5 time out, and
+    // each has a call blocked by auto mode.
+    qwen(`${chats}/${qid(1)}`, push('x'));
+    qwen(`${chats}/${qid(2)}`, push('y', 'success', { deferred: true, pack: true }));
+    qwen(`${chats}/archive/${qid(3)}`, [...push('w'), ...timeout('step 1'), ...denied()]);
+    qwen(`${chats}/${qid(4)}`, push('z', 'cancelled'));
+    qwen(`${chats}/${qid(5)}`, [
+      ...push('x', 'error', { forkedFrom: { sessionId: 'q1' } }),
+      ...timeout('fatal: 2'),
+      ...denied(),
+    ]);
+    // Never read: another project, a daemon's ledger, the archive's index, a subagent's file, a folder named like a
+    // session.
+    qwen(`.qwen/projects/o/chats/${qid(6)}`, push('o'), other);
+    write(`${chats}/${qid(1).replace('.jsonl', '.ledger.jsonl')}`, jsonl({ v: 1 }));
+    write(`${chats}/archive/archive-meta.jsonl`, jsonl({ v: 1 }));
+    qwen(`.qwen/projects/p/subagents/q1/${qid(10)}`, push('s'));
+    write(`${chats}/${qid(11)}/x`, '');
+    qwen(`qwen-run/projects/p/chats/${qid(7)}`, push('r'));
+    // Skipped and reported, in every store: links to nothing; and, newer than the rest, a record no reader can print, a
+    // transcript cut inside its first record, a broken file in each part of a Vibe session (with v5 to v7) and ZCode's
+    // z2.
+    const misshapen = push('m');
+    misshapen[1].message.parts[0].functionResponse = { id: 'none', name: { toString: 1 } };
+    qwen(`${chats}/${qid(8)}`, misshapen);
+    write(`${chats}/${qid(9)}`, `{"type":"user","cwd":${JSON.stringify(proj)},"mess`);
+    const newer = (file, seconds) => {
+      const t = new Date(Date.now() + seconds * 1000);
+      fs.utimesSync(path.join(tmp, file), t, t);
+    };
+    for (const [id, file, text] of [
+      ['v8', 'chunks/a.json', '[{'],
+      ['v9', 'chunks/a.json', '{}'],
+      ['v10', 'journal/0000000000000001.jsonl', '{"payl'],
+      ['v11', 'generations/0000000000000001/runtime-state.json', '{"iden'],
+    ]) {
+      vibeSession(id, {});
+      write(`.vibe/logs/session/unified/${id}/${file}`, text);
+      newer(`.vibe/logs/session/unified/${id}/meta.json`, 60);
+    }
+    newer(`${chats}/${qid(8)}`, 60);
+    newer(`${chats}/${qid(9)}`, 60);
+    newer('.pi/agent/sessions/--proj--/p1.jsonl', 30); // the newest one that can be read
+    fs.mkdirSync(path.join(tmp, '.vibe/logs/session/unified/v12'));
+    write('.vibe/logs/session/unified/v13/meta.json', JSON.stringify({ origin_directory: proj }));
+    write('.vibe/logs/session/unified/v13/journal', ''); // a file where its folder goes
+    newer('.vibe/logs/session/unified/v13/meta.json', 60);
+    for (const link of [
+      `.claude/projects/${proj.replace(/[^a-zA-Z0-9]/g, '-')}/gone.jsonl`,
+      '.codex/sessions/2026/10/01/gone.jsonl',
+      '.pi/agent/sessions/--proj--/gone.jsonl',
+      '.vibe/logs/session/unified/v12/meta.json',
+      `${chats}/${qid(12)}`,
+    ])
+      fs.symlinkSync(path.join(tmp, 'missing'), path.join(tmp, link), 'junction');
     const dbFile = path.join(tmp, '.zcode/cli/db/db.sqlite');
     let sqlite = false;
     try {
@@ -784,7 +984,10 @@ let alwaysOn = 0;
         CREATE TABLE part (session_id, data);
         INSERT INTO session VALUES ('z1', NULL, '${proj.replace(/'/g, "''")}', ${Date.now()}, NULL);
         INSERT INTO tool_usage VALUES ('z1', 'c', 'Bash', 'completed', 1, NULL);
-        INSERT INTO part VALUES ('z1', '{"callID":"c","state":{"input":{"command":"git push"},"output":"fatal: can''t find upstream \\"z\\""}}');`);
+        INSERT INTO part VALUES ('z1', '{"callID":"c","state":{"input":{"command":"git push"},"output":"fatal: can''t find upstream \\"z\\""}}');
+        INSERT INTO session VALUES ('z2', NULL, '${proj.replace(/'/g, "''")}', ${Date.now() + 60000}, NULL);
+        INSERT INTO tool_usage VALUES ('z2', 'c', 'Bash', 'completed', 1, NULL);
+        INSERT INTO part VALUES ('z2', 'not json');`);
       db.close();
       sqlite = true;
     } catch {} // Node < 22.13: retro says it skipped ZCode, asserted below
@@ -801,10 +1004,6 @@ let alwaysOn = 0;
       JSON.stringify({ friction_counts: { wrong_approach: 1 }, friction_detail: 'tried X' }),
     );
 
-    const tree = (d) =>
-      fs
-        .readdirSync(d, { withFileTypes: true })
-        .flatMap((e) => (e.isDirectory() ? tree(path.join(d, e.name)) : [path.join(d, e.name)]));
     const files = () => String(tree(tmp).filter((f) => !/db\.sqlite-(wal|shm)$/.test(f)));
     const before = files();
     const run = (env, ...args) =>
@@ -819,24 +1018,38 @@ let alwaysOn = 0;
           PI_CODING_AGENT_DIR: '',
           PI_CODING_AGENT_SESSION_DIR: '',
           VIBE_HOME: '',
+          QWEN_HOME: '',
+          QWEN_RUNTIME_DIR: '',
           ...env,
         },
         stdio: ['ignore', 'pipe', 'pipe'],
       }).toString();
     const retro = (...args) => run({}, ...args);
     const out = retro();
-    // Vibe's v1 and v2 join the `git` group; v3, v4 and v5 stay out.
+    // Vibe's v1 and v2 and Qwen's q1 to q3 join the `git` group; v3, v4 and v5 stay out.
     const want = sqlite
-      ? '1. 9 sessions (claude, codex, pi, vibe, zcode) · shell git'
-      : '1. 8 sessions (claude, codex, pi, vibe) · shell git';
+      ? '1. 12 sessions (claude, codex, pi, qwen, vibe, zcode) · shell git'
+      : '1. 11 sessions (claude, codex, pi, qwen, vibe) · shell git';
     if (!out.includes(want)) throw new Error(`no "${want}" in:\n${out}`);
-    if (!out.includes('pi 1,')) throw new Error(`Pi's default store not read alone:\n${out}`);
-    if (!out.includes('vibe 2)')) throw new Error(`Vibe's sessions not counted as two:\n${out}`);
-    if (!run({ VIBE_HOME: '~/none' }).includes('vibe 0)')) throw new Error('retro read ~/.vibe with VIBE_HOME set');
+    if (!out.includes('pi 1, vibe 2,'))
+      throw new Error(`not one Pi session, from its default store, and two of Vibe's:\n${out}`);
+    if (!run({ VIBE_HOME: '~/none' }).includes('vibe 0,')) throw new Error('retro read ~/.vibe with VIBE_HOME set');
+    if (!out.includes('qwen 5)')) throw new Error(`Qwen's sessions not counted as five:\n${out}`);
+    if (!out.includes('2 sessions (qwen) · shell sleep')) throw new Error(`Qwen's timeouts not grouped:\n${out}`);
+    if (!out.includes('2 sessions (qwen) · shell curl')) throw new Error(`Qwen's blocked calls not grouped:\n${out}`);
+    const unread = `skipped, could not be read: claude 1, codex 1, pi 1, vibe 9, qwen 3${sqlite ? ', zcode 1' : ''}\n`;
+    if (!out.includes(unread) || (sqlite && !out.includes('zcode: a session could not be read (')))
+      throw new Error(`unreadable transcripts not reported:\n${out}`);
+    // A window of exactly the readable sessions still holds them all.
+    const readable = out.match(/· (\d+) sessions/)[1];
+    if (!retro(readable).includes(want)) throw new Error('unreadable transcripts took places in the window');
+    if (!run({ QWEN_HOME: '~/none' }).includes('qwen 0)')) throw new Error('retro read ~/.qwen with QWEN_HOME set');
+    if (!run({ QWEN_HOME: '~/none', QWEN_RUNTIME_DIR: '~/qwen-run' }).includes('qwen 1)'))
+      throw new Error("retro did not prefer Qwen's QWEN_RUNTIME_DIR");
     // The other folder's two project sessions join the `git` group whichever shell ran it; p4 stays out.
     const wantOther = sqlite
-      ? '1. 10 sessions (claude, codex, pi, vibe, zcode) · shell git'
-      : '1. 9 sessions (claude, codex, pi, vibe) · shell git';
+      ? '1. 13 sessions (claude, codex, pi, qwen, vibe, zcode) · shell git'
+      : '1. 12 sessions (claude, codex, pi, qwen, vibe) · shell git';
     for (const [name, value] of [
       ['PI_CODING_AGENT_SESSION_DIR', '~/pi-agent/sessions'],
       ['PI_CODING_AGENT_DIR', '~/pi-agent'],
@@ -847,15 +1060,25 @@ let alwaysOn = 0;
       if (/npm|SECRET|shell node/.test(piOut))
         throw new Error(`Pi: other project, prompt text or a passing step in:\n${piOut}`);
     }
+    if (!out.includes('denied by the Claude Code auto mode classifier.') || !out.includes('has been denied.'))
+      throw new Error(`Claude Code's blocked calls not grouped:\n${out}`);
     if (!out.includes('2 sessions (codex) · apply_patch'))
       throw new Error(`Codex script failures not counted:\n${out}`);
     if (!sqlite && !out.includes('zcode: skipped')) throw new Error(`no ZCode skip note in:\n${out}`);
     if (/npm|SECRET|shell node/.test(out))
       throw new Error(`one-off, other project, prompt text or a passing step in:\n${out}`);
-    if (!retro('all').includes('2 sessions (claude) · shell npm'))
+    const everything = retro('all');
+    if (!everything.includes('2 sessions (claude) · shell npm'))
       throw new Error('`all` did not count the other project');
-    if (!retro('1').includes('no failure recurs'))
-      throw new Error('a 1-session window still found a recurring failure');
+    // v1, v2, v4 and the one without a folder: the damaged ones stay out of `all` too.
+    if (!everything.includes('vibe 4,')) throw new Error(`\`all\` counted a damaged Vibe session:\n${everything}`);
+    // Without a project to match, only their names keep the ledger and the archive's index out: sessions 1 to 6.
+    if (!everything.includes('qwen 6)'))
+      throw new Error(`\`all\` took a Qwen ledger or index for a session:\n${everything}`);
+    const newest = retro('1');
+    if (!newest.includes('no failure recurs')) throw new Error('a 1-session window still found a recurring failure');
+    if (!newest.includes('pi 1, vibe 0,'))
+      throw new Error(`the window did not start at the newest session:\n${newest}`);
     if (!retro('100000000d').includes('· shell git')) throw new Error('a huge window failed');
     const ins = retro('insights');
     if (!ins.includes("- Use `gh` with '--repo'") || !ins.includes('wrong_approach: 1 sessions · tried X'))
@@ -871,7 +1094,7 @@ let alwaysOn = 0;
       const broken = retro();
       if (
         !broken.includes('zcode: skipped, its store could not be read') ||
-        !broken.includes('8 sessions (claude, codex, pi, vibe)')
+        !broken.includes('11 sessions (claude, codex, pi, qwen, vibe)')
       )
         throw new Error(`a broken ZCode store stopped the other harnesses:\n${broken}`);
     }
@@ -1357,11 +1580,16 @@ for (const row of rows) {
   if (!['vendored', 'based', 'derived', 'clean-room'].includes(kind))
     fail(`UPSTREAM.md: ${skill} has unknown kind "${kind}"`);
   if (kind === 'vendored' && !exists(`skills/${skill}/LICENSE`)) fail(`skills/${skill}: vendored without LICENSE`);
-  // braid's own skills stay small: each markdown file ≤ ~2k tokens.
+  // braid's own skills stay small: each markdown file, nested ones too, ≤ ~2k tokens. And none matches the pattern Qwen Code rewrites to
+  // `.qwen/` in the Markdown it installs, which would send its users to the wrong file.
   if (kind !== 'vendored' && exists(`skills/${skill}`)) {
-    for (const f of fs.readdirSync(path.join(root, 'skills', skill)).filter((f) => f.endsWith('.md'))) {
-      const size = fs.statSync(path.join(root, 'skills', skill, f)).size;
-      if (size > 8000) fail(`skills/${skill}/${f}: ${size} bytes > 8000 (~2k tokens)`);
+    for (const file of tree(path.join(root, 'skills', skill)).filter((p) => p.endsWith('.md'))) {
+      const f = path.relative(root, file).replaceAll('\\', '/');
+      const text = read(f);
+      const size = Buffer.byteLength(text);
+      if (size > 8000) fail(`${f}: ${size} bytes > 8000 (~2k tokens)`);
+      const claude = text.match(/(\$\{?HOME\}?\/|~\/)?\.claude(\/|$)/);
+      if (claude) fail(`${f}: "${claude[0]}", which Qwen Code rewrites; write the folder without a slash`);
     }
   }
 }

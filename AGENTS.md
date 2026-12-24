@@ -1,14 +1,14 @@
 # braid
 
-Clean-code harness plugin (always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi and Vibe.
+Clean-code harness plugin (always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code.
 Optimizes for, in order: always-on cost within ~300 tokens of ponytail's, YAGNI > KISS > DRY in its own code,
-identical behavior across the five harnesses. When a feature and simplicity conflict, simplicity wins.
+identical behavior across the six harnesses. When a feature and simplicity conflict, simplicity wins.
 
 ## Stack
 
 - Markdown skills; Node ≥ 18 CommonJS (`.cjs`), stdlib only: `hooks/braid.cjs`, `scripts/*.cjs`, `bench/ab.cjs`, and Pi's `extensions/braid.js`. Python 3 only for bench checks.
 - Claude Code-only mods in `mods/<name>/`: TypeScript hooks modules run by Claude Code itself (no Node, no build), each its own plugin with its own version, its manifest in its marketplace entry (ADR 0011, 0013).
-- One plugin; runtime is one hook process per harness event (in Pi, spawned by `extensions/braid.js`, which Pi loads in place of `hooks.json`; in Vibe, run by `ai.mistral.vibe/hooks.toml`, named by the root `plugin.json`). CI: `check.cjs` on Node 18 (Ubuntu, Windows); lints on Node 22 (Ubuntu).
+- One plugin; runtime is one hook process per harness event (in Claude Code and Qwen Code, from the hooks inline in `.claude-plugin/plugin.json`; in Codex and ZCode, from `hooks/shell.json`, which the root `plugin.json` names for Codex, never named `hooks.json`, which Claude Code would load too; in Pi, spawned by `extensions/braid.js`; in Vibe, run by `ai.mistral.vibe/hooks.toml`, named by the root `plugin.json`). CI: `check.cjs` on Node 18 (Ubuntu, Windows); lints on Node 22 (Ubuntu).
 - No npm dependencies, no `package.json`. Vendored skills enter only via UPSTREAM.md, pinned by SHA (ADR 0003).
 
 ## Invariants

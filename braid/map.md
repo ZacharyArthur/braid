@@ -1,17 +1,18 @@
-<!-- braid:map sha=42fe98b date=2026-12-20 -->
+<!-- braid:map sha=4dd9dcb date=2026-12-23 -->
 # Repo map
 
-braid: a clean-code harness plugin (an always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi and Vibe,
+braid: a clean-code harness plugin (an always-on core plus workflow skills) for Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code,
 and the separate Claude Code-only `braid-context` mod. For plugin maintainers.
 
 Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `braid/GLOSSARY.md`. Decisions: `braid/adr/`.
 
 ## Entry points
 
-- `extensions/braid.js`: what Pi loads instead of `hooks.json`. It spawns `node hooks/braid.cjs session|prompt` on `session_start` and `input`, and sets the `braid` system prompt section in `before_agent_start`.
-- `hooks/hooks.json`: what Claude Code, Codex and ZCode load. It runs `hooks/braid.cjs session|prompt|subagent` on SessionStart, UserPromptSubmit and SubagentStart.
+- `.claude-plugin/plugin.json` `hooks`: what Claude Code and Qwen Code load. It runs `hooks/braid.cjs session|prompt|subagent` on SessionStart, UserPromptSubmit and SubagentStart, in exec form.
+- `hooks/shell.json`: the same three hooks as command strings, which Codex loads through `extensions["com.openai"].hooks` in the root `plugin.json` and ZCode through `hooks` in its manifest (ZCode has no SubagentStart).
+- `extensions/braid.js`: Pi's hooks. It spawns `node hooks/braid.cjs session|prompt` on `session_start` and `input`, and sets the `braid` system prompt section in `before_agent_start`.
 - `plugin.json` + `ai.mistral.vibe/hooks.toml`: what Vibe loads (a native Agent Plugins manifest). It runs `node hooks/braid.cjs session|prompt` on `session_start` and `pre_agent` (`match = "main"`), from the session's copy of the plugin.
-- `skills/<name>/SKILL.md`: each skill, invoked as `/braid:<name>` (`$braid` in Codex and ZCode, `/skill:<name>` in Pi, `/braid:<name>` in Vibe).
+- `skills/<name>/SKILL.md`: each skill, invoked as `/braid:<name>` (`$braid` in Codex and ZCode, `/skill:<name>` in Pi).
 - `mods/braid-context/hooks/register.tsx`: the mod's `register`, which Claude Code itself loads through the mod's `hooks/hooks.json` (`modules`).
 - `scripts/check.cjs`: the repo check that CI runs (`.github/workflows/check.yml`).
 - `bench/ab.cjs`: the A/B benchmark (braid vs ponytail vs none).
@@ -21,7 +22,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 
 | Path | Job | Key files |
 |---|---|---|
-| `hooks/` | the only runtime: injects the core, project state and generated map, and tracks the level per session | `braid.cjs`, `map.cjs`, `hooks.json` |
+| `hooks/` | the only runtime: injects the core, project state and generated map, and tracks the level per session | `braid.cjs`, `map.cjs`, `shell.json` |
 | `extensions/` | Pi's adapter: runs `hooks/braid.cjs` and puts its output in Pi's system prompt | `braid.js` |
 | `skills/braid/` | the always-on rules and the level switch | `core.md` (injected text), `SKILL.md` |
 | `skills/spec/` | propose → apply → archive over `braid/changes/`, including resuming interrupted tasks | `propose.md`, `apply.md`, `archive.md`, `discover.md` |
@@ -31,7 +32,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 | `skills/retro/` | clean-room: recurring tool failures from every harness's transcripts → AGENTS.md rules, then a router to vendor tools | `SKILL.md`, `retro.cjs` (the extractor) |
 | `skills/{grilling,grill-me,grill-with-docs,domain-modeling,adhd,humanizer,security-audit,systematic-debugging}/` | vendored with surgical edits, pinned in `UPSTREAM.md` | `LICENSE`, `SKILL.md` (see Braid review boundaries in `security-audit` for diff scope, consent and outcomes) |
 | `skills/*/agents/openai.yaml` | Codex policy; marks user-only skills | per skill |
-| `.claude-plugin/`, `.codex-plugin/`, `.zcode-plugin/`, root | one manifest per harness (the root one is Vibe's, with no description), one shared version | `plugin.json` |
+| `.claude-plugin/`, `.codex-plugin/`, `.zcode-plugin/`, root | the manifests (Claude Code's also serves Qwen Code, which converts it at install; the root one is Vibe's and Codex's, with no description; `.codex-plugin/` serves only a Codex too old to read it), one shared version | `plugin.json` |
 | `ai.mistral.vibe/` | Vibe's hooks, enabled by the root manifest's `ai.mistral.vibe` extension | `hooks.toml` |
 | `.claude-plugin/marketplace.json` | Claude marketplace: `braid` plus the mod's entry (the mod's manifest and version live here) | |
 | `.agents/plugins/marketplace.json` | Codex marketplace, which installs from GitHub `main` | |
@@ -46,7 +47,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 ### Session start (all harnesses)
 
 1. `hooks/braid.cjs` reads stdin, with a 1 s fallback timer, then calls `run`, which calls `onSession`.
-2. `load(sid)` reads the session state `{mode, drift, adhd}` from `$CLAUDE_PLUGIN_DATA|ZCODE_PLUGIN_DATA|PLUGIN_DATA/sessions/<sid>.json` (falls back to tmpdir); a Vibe payload (`hook_event_name` `session_start`/`pre_agent`) uses `PLUGIN_DATA` alone and is answered under `hook_specific_output`.
+2. `load(sid)` reads the session state `{mode, drift, adhd}` from `$CLAUDE_PLUGIN_DATA|ZCODE_PLUGIN_DATA|PLUGIN_DATA/sessions/<sid>.json` (falls back to tmpdir); a Vibe payload (`hook_event_name` `session_start`/`pre_agent`) uses `PLUGIN_DATA` alone and is answered under `hook_specific_output`; a copy with Qwen's `qwen-extension.json` at its root uses `braid/` in `QWEN_HOME` (default `~/.qwen`).
 3. `core(mode)` takes `skills/braid/core.md`, strips its frontmatter and keeps only the active level's table row.
 4. `pointers(cwd)` adds active and queued changes (`braid/changes` or `openspec/changes`, counted from `tasks.md` checkboxes), open routes, and the map and handoff staleness read from their `sha=` headers.
 5. `generatedMap(cwd)` runs `hooks/map.cjs` in a child process (3 s kill; it reads nothing through a link and drops paths with spaces or quotes), but only when `braid/map.md` is absent and cwd is in a git repo.
@@ -54,8 +55,8 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 
 ### Level switch
 
-1. `/braid:braid lite` → `onPrompt` normalizes the prompt (also Codex/ZCode `[$braid](path)` links) and matches the command.
-2. `save(sid, st)` writes the state file; the reply is a one-line `BRAID LEVEL` row, or the full core when coming back from `off`.
+1. `/braid:braid lite` → `onPrompt` normalizes the prompt (`submitted_prompt`, which only Qwen sends, else `prompt`; also Codex/ZCode `[$braid](path)` links) and matches the command.
+2. `save(sid, st)` writes the state file; the reply is a one-line `BRAID LEVEL` row, or the full core when coming back from `off`. In Qwen every prompt reply ends with the payload's timestamp.
 3. `subagent` events re-inject `core(mode)` unless the session is off.
 
 ### Mod band refresh (Claude Code only)
@@ -68,7 +69,7 @@ Commands and conventions: see `AGENTS.md`. Behavior: `braid/specs/`. Terms: `bra
 
 ### Repo check
 
-`scripts/check.cjs` checks, in order: the manifests and the shared version, Vibe's root manifest, the paths they reference, `hooks.json` and `hooks.toml` wiring, skill frontmatter and user-only marking,
+`scripts/check.cjs` checks, in order: the manifests and the shared version, Vibe's root manifest, the paths they reference, the inline, `shell.json` and `hooks.toml` wirings, skill frontmatter and user-only marking,
 the help table, a hook smoke test (a copy under a `"type": "module"` package), debt's scan, retro's extractor on a fake home, xreview's runner against fake programs in a temp repo,
 the always-on budget against `PONYTAIL_ALWAYS_ON`, UPSTREAM/licenses/notices, per-skill size, and last Pi's extension driven by a stub `pi`.
 
@@ -87,6 +88,9 @@ It then runs `check`, `dry` and the blind `complete` judge, and `report` writes 
 
 - Creating this file switches off the generated map (`hooks/map.cjs`) in this repo's sessions; the session hook then points to `braid/map.md` and its staleness instead.
 - Pi's state lives in `<Pi agent folder>/braid/sessions/`: the extension passes it as `PLUGIN_DATA` and drops `CLAUDE_PLUGIN_DATA`/`ZCODE_PLUGIN_DATA` in any case, which the hook would prefer. The extension re-runs the session hook after any prompt reply starting `BRAID`, so that prefix is an interface: every state change, ADHD toggles included, must confirm with a `BRAID` line.
+- Never add a `hooks/hooks.json`: Claude Code loads it beside the inline hooks and runs each hook twice. Codex keys trust by the hooks file's path, so renaming `hooks/shell.json` again would make every Codex user trust the hooks once more (ADR 0002).
+- Beside a root `plugin.json`, Codex takes no hooks from `.codex-plugin/plugin.json`, so their path must be under `extensions["com.openai"]`; that section in turn replaces the display details, so they are repeated there. 0.175 is the first version to load them; 0.151 to 0.174 load none from a root manifest, and 0.144.6 doesn't read it (checked 2026-12-23).
+- Qwen Code, as of 0.30.9: on Windows outside Git Bash it mangles quotes in a command string, so its hooks need exec form; it fills in `${CLAUDE_PLUGIN_ROOT}` in `args` only for hooks inline in the manifest; it drops prompt hook text identical to text already in the conversation; it puts the old session context back after a compaction whose hook returns nothing, so braid answers even while off; and it rewrites `.claude/` to `.qwen/` in every Markdown file it installs, so braid's own skills write the folder without the slash. A failed hook shows only in its debug log.
 - `hooks/braid.cjs` must never throw or block. The stdin fallback timer stays ref'd on purpose, because Windows can swallow stdin's `end`.
 - Scripts are `.cjs` so that a parent `"type": "module"` can't break them; `check.cjs` tests exactly that.
 - `skills/braid/core.md`, `hooks/map.cjs` and `skills/{review,audit,debt}` are based on ponytail. Edit them only by renames or whole added blocks (ADR 0012), which is why `core.md` keeps ponytail's frontmatter.
@@ -103,13 +107,14 @@ It then runs `check`, `dry` and the blind `complete` judge, and `report` writes 
 - Vibe's state lives in its per-session `PLUGIN_DATA` (`logs/session/plugins/data/<session id>/braid/`). Vibe adds that variable to whatever environment it inherited, so the hook switches to `PLUGIN_DATA` alone by the payload's event names; it can't drop the other harnesses' variables the way Pi's extension does.
 - Vibe runs plugin hooks from a per-session copy of the whole plugin folder (minus `.git`), with commands compiled at session start: `/reload-plugins` doesn't rebind them, so an update reaches new sessions only. The root `plugin.json` must keep no `description`: Vibe would put it in every system prompt, outside what `check.cjs` measures.
 - `check.cjs` reads `hooks.toml` with its own strict TOML subset (`[[hooks]]`, `name|type|command|match|timeout`, double-quoted strings, plain numbers) and fails on anything else, because CI has no Vibe to load it; a new key or syntax needs the parser widened first.
-- `skills/retro/retro.cjs` parses five transcript formats as they were in 2026-10 and 2026-11 (Claude Code JSONL, Codex rollouts, ZCode's SQLite store, Pi JSONL, Vibe's session folders: `meta.json`, `effect` entries in `chunks/` and `journal/`, a subagent told by `runtime-state.json` `identity.kind`); `check.cjs` builds a fake home with all five, and the ZCode part runs only where `node:sqlite` exists (the Node 22 CI job).
+- `skills/retro/retro.cjs` parses six transcript formats as they were from 2026-10 to 2026-12 (Claude Code JSONL, Codex rollouts, ZCode's SQLite store, Pi JSONL, Vibe's session folders: `meta.json`, `effect` entries in `chunks/` and `journal/`, a subagent told by `runtime-state.json` `identity.kind`, Qwen's `projects/*/chats/*.jsonl` and `chats/archive/`, with large displays deflated and a fork's copied records marked `forkedFrom`); `check.cjs` builds a fake home with all six, and the ZCode part runs only where `node:sqlite` exists (the Node 22 CI job).
 
 ## Diagram
 
 ```mermaid
 flowchart LR
-  hooksjson[hooks/hooks.json] --> hook[hooks/braid.cjs]
+  inline[.claude-plugin/plugin.json hooks] --> hook[hooks/braid.cjs]
+  shelljson[hooks/shell.json] --> hook
   hookstoml[ai.mistral.vibe/hooks.toml] --> hook
   hook --> core[skills/braid/core.md]
   hook --> adhd[skills/adhd]

@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const zlib = require('node:zlib');
 const { execFileSync } = require('node:child_process');
 
 let limit = 30;
@@ -34,6 +35,8 @@ const piSessionsDir = tilde(
 );
 // Vibe's store under its home (`VIBE_HOME`, else ~/.vibe); a `session_logging.save_dir` in its config is not read.
 const vibeStore = path.join(tilde(process.env.VIBE_HOME || '~/.vibe'), 'logs', 'session', 'unified');
+// Qwen Code's runtime folder; an `advanced.runtimeOutputDir` in its settings is not read.
+const qwenDir = tilde(process.env.QWEN_RUNTIME_DIR || process.env.QWEN_HOME || '~/.qwen');
 const since = Math.max(0, Date.now() - days * 86400000); // any window, however large
 const norm = (p) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
 const root = (() => {
@@ -46,13 +49,28 @@ const root = (() => {
 })();
 const inProject = (cwd) => all || (!!cwd && (norm(cwd) === root || norm(cwd).startsWith(root + path.sep)));
 const exists = (p) => fs.existsSync(p);
-const files = (dir, test) =>
-  exists(dir)
-    ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-        const p = path.join(dir, e.name);
-        return e.isDirectory() ? files(p, test) : test(e.name) ? [p] : [];
-      })
-    : [];
+// What could not be read, per harness: it drops alone, takes no place in the window and is reported.
+const skipped = {};
+const skip = (harness) => {
+  skipped[harness] = (skipped[harness] || 0) + 1;
+};
+// A folder's entries, none when it doesn't exist. One that can't be listed is skipped; without a harness it throws, as
+// does a file in its place.
+const ls = (dir, harness) => {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true });
+  } catch (e) {
+    if (e.code === 'ENOENT' || (harness && e.code === 'ENOTDIR')) return [];
+    if (!harness) throw e;
+    skip(harness);
+    return [];
+  }
+};
+const files = (dir, test, harness) =>
+  ls(dir, harness).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? files(p, test, harness) : test(e.name) ? [p] : [];
+  });
 const parse = (line) => {
   try {
     return JSON.parse(line);
@@ -63,11 +81,40 @@ const parse = (line) => {
 // A transcript's working directory from its first ~256 KiB, without reading the whole file.
 const headCwd = (file) => {
   const fd = fs.openSync(file, 'r');
-  const buf = Buffer.alloc(262144);
-  const n = fs.readSync(fd, buf, 0, buf.length, 0);
-  fs.closeSync(fd);
-  const m = buf.toString('utf8', 0, n).match(/"cwd":\s*"((?:[^"\\]|\\.)*)"/);
-  return m ? parse(`"${m[1]}"`) : null;
+  try {
+    const buf = Buffer.alloc(262144);
+    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    const m = buf.toString('utf8', 0, n).match(/"cwd":\s*"((?:[^"\\]|\\.)*)"/);
+    return m ? parse(`"${m[1]}"`) : null;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
+// A session file's text. Only a regular file is read: a named pipe would block the run.
+const read = (file) => {
+  if (!fs.statSync(file).isFile()) throw new Error('not a file');
+  return fs.readFileSync(file, 'utf8');
+};
+// The records in a JSONL file. Lines that aren't JSON are passed over, unless no line is.
+const records = (file) => {
+  const lines = read(file)
+    .split('\n')
+    .filter((l) => l.trim());
+  const parsed = lines.map(parse).filter(Boolean);
+  if (lines.length && !parsed.length) throw new Error('no JSON in it');
+  return parsed;
+};
+// The session in a JSONL transcript, `failures` finding the failed calls in its records.
+const transcript = (harness, file, failures) => {
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile()) return [];
+    const id = path.basename(file, '.jsonl');
+    return [{ harness, id, time: stat.mtimeMs, cwd: () => headCwd(file), failures: () => failures(records(file)) }];
+  } catch {
+    skip(harness);
+    return [];
+  }
 };
 
 // The program a shell command runs: the first segment's executable, past cd, export and set, env prefixes
@@ -84,6 +131,7 @@ const SHELL_TOOLS = new Set([
   // Vibe's managed shell tools, behind a setting and an experiment, on native Windows
   'file_system.git_bash',
   'file_system.powershell',
+  'run_shell_command',
 ]);
 const program = (cmd) => {
   const text = String(cmd || '').replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, '');
@@ -137,40 +185,32 @@ const signature = (tool, cmd, line) => {
 function claudeSessions() {
   const dir = path.join(claudeDir, 'projects');
   const prefix = root.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
-  if (!exists(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
+  return ls(dir, 'claude')
     .filter((e) => e.isDirectory() && (all || e.name.toLowerCase().startsWith(prefix)))
-    .flatMap((e) =>
-      fs
-        .readdirSync(path.join(dir, e.name))
-        .filter((f) => f.endsWith('.jsonl'))
-        .map((f) => path.join(dir, e.name, f)),
-    )
-    .map((file) => ({
-      harness: 'claude',
-      id: path.basename(file, '.jsonl'),
-      time: fs.statSync(file).mtimeMs,
-      cwd: () => headCwd(file),
-      failures() {
+    .flatMap((e) => ls(path.join(dir, e.name), 'claude').map((f) => path.join(dir, e.name, f.name)))
+    .filter((file) => file.endsWith('.jsonl'))
+    .flatMap((file) =>
+      transcript('claude', file, (records) => {
         const calls = new Map();
         const out = [];
-        for (const j of fs.readFileSync(file, 'utf8').split('\n').map(parse)) {
+        for (const j of records) {
           const content = j?.message?.content;
           if (!Array.isArray(content)) continue;
           for (const c of content) {
             if (c.type === 'tool_use') calls.set(c.id, { tool: c.name, cmd: c.input?.command });
             if (c.type === 'tool_result' && c.is_error) {
               const text = Array.isArray(c.content) ? c.content.map((x) => x.text || '').join('\n') : c.content;
-              // A rejected call carries the user's own words after this marker; they stay out.
-              const own = String(text ?? '').split(/\bthe user said:/i)[0];
+              // After these markers come the user's own words, or auto mode's reason for a block, which is a model's.
+              const own = String(text ?? '').split(
+                /\bthe user said:|(?<=\bthis action (?:was|has been) denied\b[^.]*\.) Reason:/i,
+              )[0];
               out.push({ ...(calls.get(c.tool_use_id) || { tool: '?' }), text: own });
             }
           }
         }
         return out;
-      },
-    }));
+      }),
+    );
 }
 
 // Codex runs tools from a script: each `tools.<name>(` is one step, and its results come back as JSON, one line or
@@ -192,16 +232,12 @@ function* exits(v, i, output) {
   for (const [k, x] of Object.entries(v)) if (k !== 'output') yield* exits(x, i, out);
 }
 function codexSessions() {
-  return files(path.join(codexDir, 'sessions'), (n) => n.endsWith('.jsonl')).map((file) => ({
-    harness: 'codex',
-    id: path.basename(file, '.jsonl'),
-    time: fs.statSync(file).mtimeMs,
-    cwd: () => headCwd(file),
-    failures() {
+  return files(path.join(codexDir, 'sessions'), (n) => n.endsWith('.jsonl'), 'codex').flatMap((file) =>
+    transcript('codex', file, (records) => {
       const calls = new Map();
       const running = new Map(); // session_id → the command that started it
       const out = [];
-      for (const j of fs.readFileSync(file, 'utf8').split('\n').map(parse)) {
+      for (const j of records) {
         const p = j?.type === 'response_item' && j.payload;
         if (!p) continue;
         if (/_call$/.test(p.type)) calls.set(p.call_id, steps(p.input ?? p.arguments));
@@ -236,8 +272,8 @@ function codexSessions() {
           });
       }
       return out;
-    },
-  }));
+    }),
+  );
 }
 
 // ZCode keeps sessions in SQLite; node:sqlite ships unflagged from Node 22.13.
@@ -253,7 +289,7 @@ function zcodeSessions() {
     return [];
   }
   // A locked, corrupt or reshaped store skips ZCode only, so the other harnesses still report.
-  const skip = (e) => {
+  const noStore = (e) => {
     zcodeNote = `zcode: skipped, its store could not be read (${e.message})`;
     return [];
   };
@@ -280,27 +316,24 @@ function zcodeSessions() {
               return { tool: u.tool_name, cmd: st.input?.command, text: st.error || st.output || u.error_message };
             });
           } catch (e) {
-            return skip(e);
+            zcodeNote = `zcode: a session could not be read (${e.message})`;
+            throw e;
           }
         },
       }));
   } catch (e) {
-    return skip(e);
+    return noStore(e);
   }
 }
 
 // Pi: one JSONL per session, a failed call a `toolResult` message with isError, its command in the matching
 // assistant `toolCall` block.
 function piSessions() {
-  return files(piSessionsDir, (n) => n.endsWith('.jsonl')).map((file) => ({
-    harness: 'pi',
-    id: path.basename(file, '.jsonl'),
-    time: fs.statSync(file).mtimeMs,
-    cwd: () => headCwd(file),
-    failures() {
+  return files(piSessionsDir, (n) => n.endsWith('.jsonl'), 'pi').flatMap((file) =>
+    transcript('pi', file, (records) => {
       const calls = new Map();
       const out = [];
-      for (const j of fs.readFileSync(file, 'utf8').split('\n').map(parse)) {
+      for (const j of records) {
         const m = j?.type === 'message' && j.message;
         if (!m) continue;
         if (m.role === 'assistant' && Array.isArray(m.content))
@@ -311,37 +344,40 @@ function piSessions() {
         }
       }
       return out;
-    },
-  }));
+    }),
+  );
 }
 
 // Vibe: one folder per session. A failed call is an `effect` entry that `failed`, or a shell call whose exit code is
 // a number other than 0 (Vibe marks those `success`). Entries sit in chunks/*.json arrays and, until Vibe writes
 // them out, only in journal/*.jsonl deltas; every copy is read, since a session counts once per signature anyway.
 function vibeSessions() {
-  if (!exists(vibeStore)) return [];
-  return fs.readdirSync(vibeStore, { withFileTypes: true }).flatMap((e) => {
+  return ls(vibeStore, 'vibe').flatMap((e) => {
     if (!e.isDirectory()) return []; // .session-index.json sits beside the folders
     const dir = path.join(vibeStore, e.name);
+    if (!ls(dir, 'vibe').some((f) => f.name === 'meta.json')) return [];
+    const meta = path.join(dir, 'meta.json');
     try {
-      const meta = path.join(dir, 'meta.json');
-      const cwd = JSON.parse(fs.readFileSync(meta, 'utf8')).origin_directory;
-      if (typeof cwd !== 'string') return [];
+      const time = fs.statSync(meta).mtimeMs; // end_time stays put when a session is resumed
+      if (time < since) return []; // before anything is read, or a broken old session would be reported for good
+      const cwd = JSON.parse(read(meta)).origin_directory;
+      if (cwd != null && typeof cwd !== 'string') throw new Error('no folder'); // Vibe allows null: in no project
       // Subagent sessions are left out, as ZCode's are. A fork has a parent_session_id too, so the mark is the
       // identity Vibe keeps in each generation's runtime state, the same in all of them.
       const states = files(path.join(dir, 'generations'), (n) => n === 'runtime-state.json');
-      if (states.some((f) => parse(fs.readFileSync(f, 'utf8'))?.identity?.kind === 'subagent')) return [];
+      if (states.some((f) => JSON.parse(read(f)).identity?.kind === 'subagent')) return [];
       return [
         {
           harness: 'vibe',
           id: e.name,
-          time: fs.statSync(meta).mtimeMs, // end_time stays put when a session is resumed
+          time,
           cwd: () => cwd,
           failures: () => vibeFailures(dir),
         },
       ];
     } catch {
-      return []; // an unreadable session drops alone
+      skip('vibe');
+      return [];
     }
   });
 }
@@ -359,49 +395,121 @@ function vibeFailures(dir) {
       text: st.status === 'failed' ? st.error?.message : sc.stderr || sc.stdout,
     });
   };
-  try {
-    for (const f of files(path.join(dir, 'chunks'), (n) => n.endsWith('.json'))) {
-      const a = parse(fs.readFileSync(f, 'utf8'));
-      if (Array.isArray(a)) a.forEach(take);
-    }
-    // shortcut(yagni): a set_history_entries op (Vibe's rare fallback) carries `entries` and isn't read; read it if
-    // a failure there is ever missed. None carried a shell call in the user's store (round 4).
-    for (const f of files(path.join(dir, 'journal'), (n) => n.endsWith('.jsonl')))
-      for (const j of fs.readFileSync(f, 'utf8').split('\n').map(parse))
-        for (const d of Array.isArray(j?.payload?.delta) ? j.payload.delta : []) take(d?.entry);
-  } catch {
-    return out; // what was read before an unreadable file
-  }
+  for (const f of files(path.join(dir, 'chunks'), (n) => n.endsWith('.json'))) JSON.parse(read(f)).forEach(take); // throws on anything but an array
+  // shortcut(yagni): a set_history_entries op (Vibe's rare fallback) carries `entries` and isn't read; read it if
+  // a failure there is ever missed. None carried a shell call in the user's store (round 4).
+  for (const f of files(path.join(dir, 'journal'), (n) => n.endsWith('.jsonl')))
+    for (const j of records(f)) for (const d of Array.isArray(j?.payload?.delta) ? j.payload.delta : []) take(d?.entry);
   return out;
 }
 
-const sessions = [...claudeSessions(), ...codexSessions(), ...zcodeSessions(), ...piSessions(), ...vibeSessions()]
-  .filter((s) => s.time >= since && inProject(s.cwd()))
-  .sort((a, b) => b.time - a.time)
-  .slice(0, limit);
+// Qwen Code: one JSONL per session in projects/<project>/chats/, archived ones in its archive/, subagents' elsewhere.
+// Ledgers and the archive's index sit beside them, so a session is told by Qwen's own pattern for its file name.
+function qwenSessions() {
+  const names = (dir) => ls(dir, 'qwen').map((e) => path.join(dir, e.name));
+  return names(path.join(qwenDir, 'projects'))
+    .flatMap((project) => names(path.join(project, 'chats')))
+    .flatMap((file) => (path.basename(file) === 'archive' ? names(file) : [file]))
+    .filter((file) => /^[0-9a-f-]{32,36}\.jsonl$/i.test(path.basename(file)))
+    .flatMap((file) => transcript('qwen', file, qwenFailures));
+}
+// A failed call is a `tool_result` with status `error`, or a shell call whose exit code isn't 0, which Qwen marks a
+// success for grep, diff and the like. A call the user declined is `cancelled`; one a permission rule blocked is an
+// `error`, and counts, since the router has a row for those.
+function qwenFailures(records) {
+  const calls = new Map();
+  const out = [];
+  for (const j of records) {
+    // A fork starts with a copy of its parent's records, each marked: those calls ran only once.
+    if (!Array.isArray(j?.message?.parts) || j.forkedFrom) continue;
+    for (const part of j.message.parts) {
+      const call = part?.functionCall;
+      // A deferred tool is called through `tool_call`, which holds the real name and arguments.
+      if (call)
+        calls.set(
+          call.id,
+          call.name === 'tool_call'
+            ? { tool: call.args?.name, cmd: call.args?.arguments?.command }
+            : { tool: call.name, cmd: call.args?.command },
+        );
+      const res = part?.functionResponse;
+      const { status, resultDisplay, errorType } = j.toolCallResult || {};
+      if (!res || status === 'cancelled') continue;
+      const { tool = res.name, cmd } = calls.get(res.id) || {};
+      const shell = SHELL_TOOLS.has(tool);
+      const shown = qwenDisplay(resultDisplay);
+      if (errorType === 'execution_denied') {
+        out.push({ tool, cmd, text: 'Permission denied' }); // the reason can be a model's words, quoting the prompt
+        continue;
+      }
+      const exit = shell && typeof shown?.exitCode === 'number' && shown.exitCode !== 0;
+      if (status !== 'error' && !exit) continue;
+      // `response.error` wraps a shell call's output in Qwen's own lines, which no other harness has. `error` is set
+      // for a timeout, whose partial output would hide it.
+      const bare = shell && typeof shown?.output === 'string';
+      out.push({ tool, cmd, text: bare ? shown.error || shown.output : res.response?.error });
+    }
+  }
+  return out;
+}
+// Qwen compresses a display of 8 KiB to 4 MiB into { $qwenDisplayEnvelope: 1, enc: 'deflate', data }.
+function qwenDisplay(d) {
+  if (d?.$qwenDisplayEnvelope !== 1) return d;
+  try {
+    return JSON.parse(zlib.inflateRawSync(Buffer.from(d.data, 'base64'), { maxOutputLength: 4 * 1024 * 1024 }));
+  } catch {
+    return undefined;
+  }
+}
 
+const candidates = [
+  ...claudeSessions(),
+  ...codexSessions(),
+  ...zcodeSessions(),
+  ...piSessions(),
+  ...vibeSessions(),
+  ...qwenSessions(),
+]
+  .filter((s) => s.time >= since)
+  .sort((a, b) => b.time - a.time);
+
+const sessions = [];
 const groups = new Map();
-for (const s of sessions)
-  for (const f of s.failures()) {
-    const line = firstLine(f.text);
-    const key = signature(f.tool, f.cmd, line);
+for (const s of candidates) {
+  if (sessions.length === limit) break;
+  let found;
+  try {
+    if (!inProject(s.cwd())) continue;
+    found = s.failures().map((f) => {
+      const line = firstLine(f.text);
+      return { line, key: signature(f.tool, f.cmd, line) };
+    });
+  } catch {
+    skip(s.harness);
+    continue;
+  }
+  sessions.push(s);
+  for (const { line, key } of found) {
     const g = groups.get(key) || { key, sessions: new Set(), harnesses: new Set(), last: 0, example: line };
     g.sessions.add(`${s.harness}:${s.id}`);
     g.harnesses.add(s.harness);
     g.last = Math.max(g.last, s.time);
     groups.set(key, g);
   }
+}
 const day = (t) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const counts = ['claude', 'codex', 'zcode', 'pi', 'vibe'].map(
+const counts = ['claude', 'codex', 'zcode', 'pi', 'vibe', 'qwen'].map(
   (h) => `${h} ${sessions.filter((s) => s.harness === h).length}`,
 );
 console.log(
   `retro: ${all ? 'all projects' : root} · ${sessions.length} sessions (${counts.join(', ')}) · since ${day(since)}`,
 );
 if (zcodeNote) console.log(zcodeNote);
+const unread = Object.entries(skipped).map(([h, n]) => `${h} ${n}`);
+if (unread.length) console.log(`skipped, could not be read: ${unread.join(', ')}`);
 const recurring = [...groups.values()]
   .filter((g) => g.sessions.size >= 2)
   .sort((a, b) => b.sessions.size - a.sessions.size);

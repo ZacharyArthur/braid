@@ -1,6 +1,6 @@
 ---
 name: help
-description: "Explain braid's skills: what each does, when to use it, its arguments, and how to invoke it in Claude Code, Codex, ZCode, Pi and Vibe. Pass a skill name for a deeper walkthrough of that one. Only when the user explicitly invokes it."
+description: "Explain braid's skills: what each does, when to use it, its arguments, and how to invoke it in Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code. Pass a skill name for a deeper walkthrough of that one. Only when the user explicitly invokes it."
 disable-model-invocation: true
 argument-hint: "[skill name]"
 license: MIT
@@ -27,6 +27,7 @@ Show the sections below, as they are.
 | ZCode | `/braid:<skill> [args]` | `/braid:spec propose add-login` |
 | Pi | `/skill:<skill> [args]` | `/skill:spec propose add-login` |
 | Vibe | `/braid:<skill> [args]` | `/braid:spec propose add-login` |
+| Qwen Code | `/braid:<skill> [args]` | `/braid:spec propose add-login` |
 
 **Auto** skills also load by themselves when a prompt matches; the rest run
 only when you call them. ZCode is the exception: it has no user-only flag, so

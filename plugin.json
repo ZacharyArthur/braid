@@ -1,8 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "braid",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "repository": "https://github.com/ZacharyArthur/braid",
   "license": "MIT",
-  "extensions": { "ai.mistral.vibe": { "schemaVersion": 1 } }
+  "extensions": {
+    "ai.mistral.vibe": { "schemaVersion": 1 },
+    "com.openai": {
+      "hooks": "./hooks/shell.json",
+      "interface": {
+        "displayName": "Braid",
+        "shortDescription": "YAGNI > KISS > DRY coding harness",
+        "longDescription": "Clean-code harness for AI coding agents: YAGNI > KISS > DRY, plus grilling, specs, wayfinding and reviews.",
+        "developerName": "Zachary Arthur",
+        "category": "Productivity",
+        "capabilities": ["Instructions", "Lifecycle hooks"],
+        "websiteURL": "https://github.com/ZacharyArthur/braid"
+      }
+    }
+  }
 }

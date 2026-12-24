@@ -8,7 +8,7 @@ What `/braid:retro` reads, what it proposes and where it writes, and how it rout
 
 ### Requirement: Retro reads every harness's sessions for the project
 
-`/braid:retro` SHALL run only when the user invokes it, and SHALL read the Claude Code, Codex, ZCode, Pi and Vibe session stores present on the machine for the current project, newest first across stores, within a window of the 30 most recent sessions and 30 days by default. Either bound SHALL accept any value the user passes, with no maximum.
+`/braid:retro` SHALL run only when the user invokes it, and SHALL read the Claude Code, Codex, ZCode, Pi, Vibe and Qwen Code session stores present on the machine for the current project, newest first across stores, within a window of the 30 most recent sessions and 30 days by default. Either bound SHALL accept any value the user passes, with no maximum.
 
 #### Scenario: Two harnesses used on one project
 
@@ -44,6 +44,16 @@ What `/braid:retro` reads, what it proposes and where it writes, and how it rout
 
 - **WHEN** the ZCode store is locked, corrupt or has an unexpected schema
 - **THEN** retro says it skipped ZCode and why, and still reports the other harnesses
+
+#### Scenario: Qwen Code sessions
+
+- **WHEN** the project has Qwen Code sessions in the window, from the terminal or Desktop, in Qwen's runtime folder (`QWEN_RUNTIME_DIR`, else `QWEN_HOME`, else the default)
+- **THEN** their failed tool calls and non-zero shell exits are counted with the other harnesses', a shell failure grouping with the same failure from any other harness, a call the user declined or cancelled is not counted, and a call a forked session copied from its parent counts only for the parent
+
+#### Scenario: Unreadable transcript
+
+- **WHEN** a session's transcript can't be read, in any harness
+- **THEN** retro leaves it out of the window, says how many it skipped per harness, and still reports the others
 
 ### Requirement: Only recurring failures become rules
 
@@ -143,3 +153,8 @@ Retro SHALL end with the vendor tools its findings call for, plus one line namin
 
 - **WHEN** retro runs in Vibe
 - **THEN** the standing line names Vibe's session statistics and context commands for the current session, and its cost tool, or that Vibe ships none
+
+#### Scenario: Qwen Code
+
+- **WHEN** retro runs in Qwen Code
+- **THEN** the standing line names Qwen's usage and estimated-cost command, its context command and its cross-session insights command

@@ -1,6 +1,6 @@
 ---
 name: skill
-description: "Create a new agent skill that stays small and triggers right: interview, minimal SKILL.md, frontmatter checks for Claude Code, Codex, ZCode and Pi, a test run in a fresh context, and evals against a baseline on request. Only when the user explicitly invokes it."
+description: "Create a new agent skill that stays small and triggers right: interview, minimal SKILL.md, frontmatter checks for Claude Code, Codex, ZCode, Pi and Qwen Code, a test run in a fresh context, and evals against a baseline on request. Only when the user explicitly invokes it."
 disable-model-invocation: true
 argument-hint: "[what the skill should do]"
 license: MIT
@@ -47,9 +47,10 @@ question. Settle:
   prompt matches). The phrases that should load it, and near-misses that shouldn't.
 - **Inputs**: arguments, files it reads.
 - **Harnesses and home**: where it runs and where it lives. A plugin's
-  `skills/`; Claude Code `.claude/skills/` (project) or `~/.claude/skills/`;
+  `skills/`; Claude Code `skills/` in `.claude` (project) or `~/.claude`;
   Codex `.agents/skills/` (repo) or `~/.agents/skills/`; Pi `.pi/skills/` or
-  `~/.pi/agent/skills/`, and Codex's folders too.
+  `~/.pi/agent/skills/`, and Codex's folders too; Qwen Code `.qwen/skills/` or
+  `~/.qwen/skills/`, and Codex's folders too.
 - **Freedom**: judgment calls get prose; fragile, exact sequences get an exact
   command or a bundled script.
 
@@ -103,7 +104,7 @@ Fix and recheck until every line holds:
       `--`, no leading or trailing hyphen, not containing `claude` or `anthropic`.
 - [ ] `description` non-empty, ≤ 1024 chars; ≤ 300 if model-invoked (it's in
       context every session); no `<tag>`-like text (claude.ai's sync rejects it).
-- [ ] User-only: `disable-model-invocation: true` (Claude Code, Pi);
+- [ ] User-only: `disable-model-invocation: true` (Claude Code, Pi, Qwen Code);
       `agents/openai.yaml` with `policy: allow_implicit_invocation: false`
       (Codex); description ends "Only when the user explicitly invokes it."
       (ZCode has no flag, so the wording is the only guard).
@@ -135,7 +136,7 @@ policy:
 ## Done
 
 Report the path, how to invoke it in each harness (`/<name>` or
-`/<plugin>:<name>` in Claude Code and ZCode, `$<name>` in Codex,
+`/<plugin>:<name>` in Claude Code, ZCode and Qwen Code, `$<name>` in Codex,
 `/skill:<name>` in Pi), what the test run
 showed, and the repo's checks if it has any. In the braid repo:
 `node scripts/check.cjs`.

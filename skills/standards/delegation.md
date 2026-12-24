@@ -14,7 +14,7 @@ filled from the table below for the harnesses the user picked:
 - Delegate reads, not writes. Parallel writers only on disjoint files<, in worktrees>.
 - Delegate when the output is large and the answer small (many files, logs, test output, web research). Never for one to three targeted searches or files you will read in full anyway.
 - Fast tier locates, mid tier reviews and researches, the main model plans, edits and synthesizes.
-  <Claude Code: Explore (`haiku`), then `sonnet` · Codex: explorer (`gpt-6-luna`, high), then `gpt-6.1-sol` · ZCode: braid-explore (`GLM-5.3-Flash`), then `GLM-5.3`>
+  <Claude Code: Explore (`haiku`), then `sonnet` · Codex: explorer (`gpt-6-luna`, high), then `gpt-6.1-sol` · ZCode: braid-explore (`GLM-5.3-Flash`), then `GLM-5.3` · Qwen Code: Explore (`fast`)>
 - A subagent returns paths with line numbers and a short answer, and names what it did not check.
 - Verify a subagent's claim before acting on it; its "not found" is weak evidence.
 - Fan out in parallel only for independent questions.
@@ -30,6 +30,7 @@ the user's own lines, same section.
 | Claude Code | `haiku` (Haiku 5.5) | `sonnet` (Sonnet 5.5) | the session's (Opus 5.5, Fable 5.1) |
 | Codex | `gpt-6-luna`, effort `high` (Codex's starting point for Luna) | `gpt-6.1-sol`, effort `medium` | the session's |
 | ZCode | `GLM-5.3-Flash` | `GLM-5.3` | the session's |
+| Qwen Code | `fast` (each user's own fast model) | none | the session's |
 
 Pi ships no subagents (Pi 1.4.0): picking it adds nothing to the tier line and
 no explorer file. Say so; Pi's sessions read the section and do the work
@@ -39,6 +40,9 @@ Vibe ships a read-only `explore` subagent (Vibe 3.1.2), but a Vibe agent file
 names its model by an alias from the user's own `[[models]]`, which a project
 can't name for everyone. So picking Vibe adds `Vibe: explore` to the tier line,
 with no models, and no explorer file. Say so.
+
+Qwen Code's `fast` selector is whatever each user set with `/model --fast`, so a
+project file can name it for everyone. No selector names a mid tier model.
 
 Why: every harness with subagents runs them on (or near) the main model unless told
 otherwise.
@@ -56,7 +60,8 @@ Offer one per harness the user picked, show it, and write it only after a yes.
 A file already there: show it and ask before replacing it. A no: that
 harness's tier line names only its models (`haiku`, then `sonnet`), no agent.
 
-**Claude Code**, `.claude/agents/Explore.md` (replaces the built-in Explore):
+**Claude Code**, `agents/Explore.md` in `.claude` (replaces the built-in
+Explore):
 
 ```markdown
 ---
@@ -123,6 +128,26 @@ follows, so no agent outlives what AGENTS.md names.
    `GLM-5.3-Flash`. Write nothing, and name `Explore` for ZCode in the tier
    line.
 
+**Qwen Code**, `.qwen/agents/Explore.md` (replaces the built-in Explore). Say it
+runs on the session's model for anyone who has set no fast model.
+
+```markdown
+---
+name: Explore
+description: Fast read-only search. Use to locate files, symbols, call sites and config across the codebase.
+model: fast
+tools:
+  - read_file
+  - grep_search
+  - glob
+  - list_directory
+---
+
+Find what was asked and stop. Read only what you need to answer.
+Return: each relevant path with line numbers and one line on why, then a short
+answer, then what you did not check. No file dumps.
+```
+
 Review: a harness's tier line names an explorer but its file is missing or
 names another model → drift, naming the file it would write. A line naming
 only models expects no file, nor does ZCode's naming `Explore`, nor Vibe's
@@ -134,7 +159,7 @@ project, ask whether a new session sees it, and not → the fallbacks above.
 
 Never spawn an agent to check; tell the user how:
 
-- Claude Code: restart if `.claude/agents/` was just created (a new agents
+- Claude Code: restart if `agents` in `.claude` was just created (a new agents
   folder loads only on restart); then `/tasks` while a subagent runs names the
   model on its row.
 - Codex: `/agent` switches to the explorer's thread; `/status` there shows the
@@ -142,3 +167,5 @@ Never spawn an agent to check; tell the user how:
 - ZCode: the load check above, in a new session (running sessions don't
   reload). Not there → the fallbacks, here or by rerunning
   `/braid:standards delegation`; say so.
+- Qwen Code: `/stats model` after an Explore run lists the fast model beside the
+  session's.

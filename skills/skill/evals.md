@@ -13,12 +13,16 @@ A run must not remember writing the skill, so it follows only the files.
 | Codex | subagent | `codex exec --json --ephemeral "<q>" </dev/null` | a command reading its `SKILL.md` |
 | ZCode | subagent | none | ask the user |
 | Pi | headless (no subagents) | `pi -p --mode json --no-session --no-approve "<q>" </dev/null` | a `read` of its `SKILL.md` |
+| Qwen Code | subagent | `qwen --approval-mode auto --output-format stream-json "<q>" </dev/null` | a `skill` tool call naming it |
 
 Run headless commands from a scratch copy of the project, its `.git`
 included (Codex refuses to run outside a git repo). They read piped
 stdin, so a shell tool that leaves it open hangs Codex and Pi and stalls
 `claude -p` 3 s a run: keep the `</dev/null` (in PowerShell, start the line
-with `$null |` instead). In Pi:
+with `$null |` instead). Headless Qwen Code denies shell commands and file
+writes, so its output evals use the subagent. It can block the `skill` call too:
+a load needs a `tool_result` for that call without `is_error`; report blocked
+runs apart, not as misses. In Pi:
 
 - `--no-approve` leaves the copy untrusted: trusted, its project extensions,
   MCP servers and packages run at startup, before any tool fence applies.
